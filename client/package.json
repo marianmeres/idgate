@@ -1,7 +1,7 @@
 {
   "name": "idgate-client",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The page of idgate: a Svelte 5 app that Vite builds into ../dist/client, which the package ships.",
   "license": "MIT",
   "type": "module",
