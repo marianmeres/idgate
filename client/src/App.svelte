@@ -7,6 +7,7 @@
 	import Mark from "./components/Mark.svelte";
 	import { boot } from "./lib/boot.svelte.ts";
 	import { i18n, t } from "./lib/i18n.svelte.ts";
+	import SignIn from "./screens/SignIn.svelte";
 
 	$effect(() => {
 		document.documentElement.lang = i18n.lang;
@@ -28,8 +29,13 @@
 		<header class="text-center">
 			<h1><Mark /></h1>
 		</header>
-		<!-- The screen. -->
-		<main></main>
+		<main>
+			{#if boot.identity}
+				<p class="text-center wrap-anywhere">{boot.identity.name}</p>
+			{:else}
+				<SignIn otp={boot.payload.otp} />
+			{/if}
+		</main>
 		<Footer />
 	</div>
 {/if}

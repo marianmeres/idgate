@@ -29,6 +29,7 @@ export const sk: Messages = {
 
 	"otp.heading": "Skontrolujte si e-mail",
 	"otp.subheading": "Ak má adresa {email} prístup, posielame na ňu prihlasovací kód.",
+	"otp.digit_label": "Prihlasovací kód, číslica {number} z {length}",
 	"otp.submit": "Prihlásiť sa",
 	"otp.submitting": "Prihlasuje sa…",
 	"otp.wrong_code": "Tento kód nie je správny.",

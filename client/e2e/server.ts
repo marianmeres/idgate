@@ -15,7 +15,15 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { startExampleSite } from "../../example/site.ts";
 import type { MailOptions } from "../../src/options.ts";
-import { configDir, HOST, logDir, mailFile, origin } from "./instance.ts";
+import {
+	configDir,
+	HOST,
+	logDir,
+	MAIN_SITE,
+	mailFile,
+	origin,
+	SUPPORT_EMAIL,
+} from "./instance.ts";
 
 /** Every spec signs in from one address, and none may meet a limit by accident. */
 const GENEROUS = { max: 10_000, perSeconds: 3600 };
@@ -42,6 +50,9 @@ const site = await startExampleSite({
 	configDir: configDir(),
 	logDir: logDir(),
 	mail,
+	supportEmail: SUPPORT_EMAIL,
+	mainSiteUrl: MAIN_SITE.url,
+	// Codes are asked for again at once. A spec that needs the wait answers `api/boot` itself.
 	limits: {
 		otpRequestPerEmail: GENEROUS,
 		otpRequestCooldownSeconds: 0,

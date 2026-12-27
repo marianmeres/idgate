@@ -66,7 +66,9 @@ tmp/             scratch, gitignored
 6. **The page** — a component of `@marianmeres/stuic` before one of your own. No text below
    14 px and no colour but the theme's (`tests/client-rules.test.ts`). Every address is
    relative, because the mount path is not known. Every text comes from `t()`, with its key in
-   both catalogs, and there is no `{@html}`. What the browser keeps is under `idgate:*`.
+   both catalogs, and there is no `{@html}`. Some of the UI library's props write a string as
+   HTML, such as a field's `label` and the error of `EmailVerifyForm`: a text goes there as a
+   snippet, or escaped. What the browser keeps is under `idgate:*`.
 
 ## Before Making Changes
 

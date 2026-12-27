@@ -1,0 +1,57 @@
+/**
+ * Signing in and out.
+ *
+ * The session is a cookie that the page cannot see. What the page knows of it is
+ * `boot.identity`, and what is on the screen follows that.
+ *
+ * @module
+ */
+
+import { api } from "./api.ts";
+import { boot } from "./boot.svelte.ts";
+import { httpBody, httpStatus } from "./errors.ts";
+import type { Identity } from "./types.ts";
+
+/** What comes of trying a code. With no attempts left, the code cannot be used any more. */
+export type VerifyResult = { ok: true } | { ok: false; attemptsRemaining: number };
+
+/**
+ * Asks for a code for `email`, in a mail that is written in `lang`. That it resolves does not
+ * say that there is a mail: the server answers the same for an address that nobody has.
+ *
+ * @throws what `errors.ts` reads, such as a 400 for what is no address, or a 429.
+ */
+export async function requestCode(email: string, lang: string): Promise<void> {
+	await api.post("api/otp/request", { email, lang });
+}
+
+/**
+ * Tries `code` for `email`. When it is right the person is signed in: `boot.identity` is set.
+ *
+ * @throws what `errors.ts` reads, for any failure but a code that was refused.
+ */
+export async function verifyCode(email: string, code: string): Promise<VerifyResult> {
+	try {
+		const { identity } = await api.post<{ identity: Identity }>("api/otp/verify", {
+			email,
+			code,
+		});
+		boot.identity = identity;
+		return { ok: true };
+	} catch (err) {
+		if (httpStatus(err) !== 401) throw err;
+		const body = httpBody(err) as { attemptsRemaining?: unknown } | null | undefined;
+		return { ok: false, attemptsRemaining: Number(body?.attemptsRemaining) || 0 };
+	}
+}
+
+/**
+ * Signs out, in this browser. When it fails nothing changes: the session may still be there,
+ * and the page must not say that it is not.
+ *
+ * @throws what `errors.ts` reads.
+ */
+export async function signOut(): Promise<void> {
+	await api.post("api/logout");
+	boot.identity = null;
+}

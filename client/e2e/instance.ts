@@ -14,6 +14,10 @@ export const HOST = "127.0.0.1";
 /** Where the example site has idgate. */
 export const MOUNT_PATH = "/id";
 
+/** What the page's footer leads to, and the name it has there for the site. */
+export const SUPPORT_EMAIL = "help@example.com";
+export const MAIN_SITE = { url: "https://www.example.com/", host: "example.com" };
+
 /** The site's origin, without a mount path. */
 export const origin = (): string => `http://${HOST}:${fromRunner("IDGATE_E2E_PORT")}`;
 

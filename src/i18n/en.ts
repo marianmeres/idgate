@@ -42,6 +42,8 @@ export const en: Messages = {
 	// the text.
 	"otp.heading": "Check your email",
 	"otp.subheading": "If {email} may sign in, a login code is on its way to it.",
+	// What a screen reader calls each box of the code: `number` is which one of `length`.
+	"otp.digit_label": "Login code, digit {number} of {length}",
 	"otp.submit": "Sign in",
 	"otp.submitting": "Signing in…",
 	"otp.wrong_code": "That code is not right.",

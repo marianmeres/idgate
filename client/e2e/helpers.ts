@@ -7,7 +7,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { messagesFor } from "../../src/i18n/catalogs.ts";
 import type { Messages, TranslateFn } from "../../src/i18n/core.ts";
 import { createT } from "../../src/i18n/core.ts";
@@ -124,6 +124,24 @@ export function codeOf(mail: Mail | undefined): string {
 	const code = /^\d+$/m.exec(mail?.text ?? "")?.[0];
 	if (code === undefined) throw new Error("There is no mail with a code");
 	return code;
+}
+
+/** Types an address on the address step, and asks for a code. */
+export async function askForCode(page: Page, email: string, t = textsOf("en")) {
+	await page.getByLabel(t("login.email_label")).fill(email);
+	await page.getByRole("button", { name: t("login.submit") }).click();
+}
+
+/** The box of the code step for the digit at `index`, from 0. */
+export function codeBox(page: Page, index: number, t = textsOf("en")): Locator {
+	const values = { number: index + 1, length: 6 };
+	return page.getByLabel(t("otp.digit_label", values), { exact: true });
+}
+
+/** Types a code where the step has put the focus. The last digit sends it. */
+export async function typeCode(page: Page, code: string, t = textsOf("en")) {
+	await expect(codeBox(page, 0, t)).toBeFocused();
+	await page.keyboard.type(code);
 }
 
 /** Fails when any text that can be seen, also in a field, is below 14 px. */
