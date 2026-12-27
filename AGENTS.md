@@ -11,6 +11,7 @@
 ```
 src/index.ts     the main entry point (package.json "exports"); re-exports the modules
 src/kit.ts       the entry point "./kit", for an app that asks idgate; imports nothing
+src/demino.ts    the entry point "./demino", middleware for an app on demino; imports types only
 src/             library source, run by Node straight from `.ts`
 tests/           `node:test` suites (`*.test.ts`), import from `../src/*.ts`, never from dist
 dist/            `tsc -p tsconfig.build.json` output; gitignored; the only thing published

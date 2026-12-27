@@ -21,6 +21,10 @@
     "./kit": {
       "types": "./dist/kit.d.ts",
       "default": "./dist/kit.js"
+    },
+    "./demino": {
+      "types": "./dist/demino.d.ts",
+      "default": "./dist/demino.js"
     }
   },
   "files": [
