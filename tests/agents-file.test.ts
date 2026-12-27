@@ -245,6 +245,37 @@ describe("the rows", () => {
 	});
 });
 
+describe("a quote that is not closed", () => {
+	const STOPPED = "(skipped, with every row after it: a quote is not closed)";
+
+	test("ends the reading at its row, and the agents before it stay", async () => {
+		const { agents, warning } = await warned(
+			`id;name;groups;token_hash\na-1;One;ops;${HASH_1}\na-2;"Two;ops;${HASH_2}\na-3;Three;ops;${hashToken("made up, the third")}\n`,
+		);
+		assert.deepEqual(agents, [agent(2, "a-1", HASH_1, "One", ["ops"])]);
+		assert.ok(warning.endsWith(`: 1 row(s) with a problem: 3 ${STOPPED}`), warning);
+	});
+
+	test("makes no hash of another row a part of an agent's name", async () => {
+		// With the name in the last column the row itself is a whole one, and read leniently
+		// its agent would be named after the rows below, their hashes included.
+		const logger = recorder();
+		const agents = await agentsOf(
+			`id;token_hash;name\na-1;${HASH_1};"One bot\na-2;${HASH_2};Two bot\n`,
+			logger,
+		);
+		assert.deepEqual(agents, []);
+		assert.equal(logger.warnings.length, 1);
+		assert.ok(
+			logger.warnings[0]?.endsWith(`: 2 ${STOPPED}; there are no agents`),
+			logger.warnings[0],
+		);
+		for (const line of logger.lines) {
+			assert.equal(line.includes(HASH_1) || line.includes(HASH_2), false, line);
+		}
+	});
+});
+
 describe("read now, and never throwing", () => {
 	test("a missing file is no agents, and nothing is logged", async () => {
 		const logger = recorder();

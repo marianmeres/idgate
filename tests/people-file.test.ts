@@ -311,6 +311,84 @@ describe("the rows", () => {
 	});
 });
 
+describe("a quote that is not closed", () => {
+	const STOPPED = "(skipped, with every row after it: a quote is not closed)";
+
+	test("ends the reading at its row: those before it stay, those after it are nobody", async () => {
+		const { people, warning } = await warned(
+			'id;email;name;groups\nm-1;jana@example.com;Jana Nová;board\nm-2;peter@example.com;"Peter;staff\nm-3;eva@example.com;Eva;board\n',
+		);
+		assert.deepEqual(people, [JANA]);
+		assert.ok(warning.endsWith(`: 1 row(s) with a problem: 3 ${STOPPED}`), warning);
+		assert.doesNotMatch(warning, /peter|eva|staff/i, "a warning repeats no cell");
+	});
+
+	test("makes no row a part of somebody's name", async () => {
+		// Read leniently, the first person would be named after everybody below, addresses
+		// included, and would be handed to every app like that.
+		const { people, warning } = await warned(
+			'id;email;name\nm-1;jana@example.com;"Jana Nová\nm-2;peter@example.com;Peter\n',
+		);
+		assert.deepEqual(people, []);
+		assert.ok(warning.endsWith(`: 2 ${STOPPED}; nobody can sign in`), warning);
+	});
+
+	test("is found on the last line, with a line break after it or without", async () => {
+		for (const end of ["\n", "\r\n", ""]) {
+			const { people, warning } = await warned(
+				`id;email;name;groups\nm-1;jana@example.com;Jana Nová;board\nm-2;peter@example.com;"Peter;staff${end}`,
+			);
+			assert.deepEqual(people, [JANA], JSON.stringify(end));
+			assert.ok(warning.endsWith(`: 3 ${STOPPED}`), warning);
+		}
+	});
+
+	test("is found when a quote further down happens to close it", async () => {
+		// The value that begins in row 3 ends at the quote of row 5, with more behind it.
+		const { people, warning } = await warned(
+			'id,email,name,groups\nm-1,jana@example.com,Jana Nová,board\nm-2,peter@example.com,"Peter\nm-3,eva@example.com,Eva\nm-4,ivan@example.com,"Nový, Ivan",staff\nm-5,ola@example.com,Ola\n',
+		);
+		assert.deepEqual(people, [JANA]);
+		assert.ok(warning.endsWith(`: 3 ${STOPPED}`), warning);
+	});
+
+	test("leaves a value of several lines above it alone, as one row", async () => {
+		const { people, warning } = await warned(
+			'id,email,name\r\nm-1,jana@example.com,"Jana\r\nNová"\r\nm-2,peter@example.com,Peter\r\nm-3,eva@example.com,"Eva\r\nm-4,ivan@example.com,Ivan\r\n',
+		);
+		assert.deepEqual(people, [
+			person("m-1", "jana@example.com", "Jana Nová"),
+			person("m-2", "peter@example.com", "Peter"),
+		]);
+		// Counted as a spreadsheet counts: the first person's two lines are row 2.
+		assert.ok(warning.endsWith(`: 4 ${STOPPED}`), warning);
+	});
+
+	test("in the row of the column names is said of that row, and nobody can sign in", async () => {
+		const { people, warning } = await warned(
+			'id;email;"name\nm-1;jana@example.com;Jana Nová\n',
+		);
+		assert.deepEqual(people, []);
+		assert.ok(warning.endsWith(`: 1 ${STOPPED}; nobody can sign in`), warning);
+		assert.doesNotMatch(warning, /column/);
+	});
+
+	test("is not what a quote inside a value of one line is", async () => {
+		// Typed by hand, without the doubling that a spreadsheet would write. Each stays a
+		// character of its value, and takes nothing from the value of several lines.
+		const logger = recorder();
+		const people = await peopleOf(
+			'id;email;name\nm-1;jana@example.com;Jana "Janka" Nová\nm-2;peter@example.com;O"Brien\nm-3;eva@example.com;"Eva\nMalá"\n',
+			logger,
+		);
+		assert.deepEqual(
+			people.map(({ name }) => name),
+			['Jana "Janka" Nová', 'O"Brien', "Eva Malá"],
+		);
+		assert.deepEqual(logger.warnings, []);
+	});
+});
+
 describe("read now, and never throwing", () => {
 	test("a missing file is nobody, with one warning", async () => {
 		const logger = recorder();

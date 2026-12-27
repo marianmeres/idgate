@@ -26,6 +26,12 @@ export interface CsvTable {
 	columns: string[];
 	/** The rows under it that are not blank. */
 	rows: CsvRow[];
+	/**
+	 * The number of the row at which the reading stopped, because a quote in it is not
+	 * closed: neither that row nor any after it is in `rows`. `null` when the whole file was
+	 * read. {@link unreadRows} makes the problem to report out of it.
+	 */
+	stoppedAt: number | null;
 }
 
 /** Something wrong with one row, in words that do not repeat what the row holds. */
@@ -36,6 +42,8 @@ export interface RowProblem {
 
 /** The first one wins a tie. */
 const DELIMITERS: readonly string[] = [",", ";", "\t"];
+/** Where a line of a file ends. The pair is one end, as it is for the parser. */
+const LINE_BREAK = /\r\n|\r|\n/g;
 /** How many rows a warning lists. */
 const MAX_LISTED_ROWS = 10;
 
@@ -47,6 +55,10 @@ let defaultLogger: IdgateLogger | undefined;
  * Reads the file now. `null` when there is no such file.
  *
  * It may start with a byte-order mark, and has a comma, a semicolon or a tab between values.
+ * A value in quotes may hold any of the three, and line breaks.
+ *
+ * A quote that is not closed ends the reading at its row: what comes after it cannot be told
+ * from the rest of that value. See {@link CsvTable.stoppedAt}.
  *
  * @throws When the file is there and cannot be read.
  */
@@ -58,12 +70,27 @@ export async function readCsvTable(file: string): Promise<CsvTable | null> {
 		if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return null;
 		throw err;
 	}
-	const text = decode(bytes);
-	const [names, ...rows] = parseCsv(text, { delimiter: detectDelimiter(text) })
+	// With a line break after the last line, a quote that is left open there holds one, as a
+	// quote that is left open anywhere else does.
+	const text = decode(bytes).replace(/[^\r\n]$/, "$&\n");
+	const delimiter = detectDelimiter(text);
+	const parsed = parseCsv(text, { delimiter });
+	const stop = firstBrokenRow(text, parsed, delimiter);
+	const [names, ...rows] = (stop === -1 ? parsed : parsed.slice(0, stop))
 		.map((cells, index): CsvRow => ({ number: index + 1, cells }))
 		.filter(({ cells }) => cells.some((cell) => cell.trim() !== ""));
 	const columns = (names?.cells ?? []).map((cell) => cell.trim().toLowerCase());
-	return { columns, rows };
+	return { columns, rows, stoppedAt: stop === -1 ? null : stop + 1 };
+}
+
+/**
+ * What is wrong with a table whose reading stopped before the end of the file: a list of
+ * one, to go after the problems of the rows that were read. Empty when all of it was read.
+ */
+export function unreadRows(table: CsvTable): RowProblem[] {
+	if (table.stoppedAt === null) return [];
+	const reason = "skipped, with every row after it: a quote is not closed";
+	return [{ row: table.stoppedAt, reason }];
 }
 
 /** Where the first column with one of `names` is, or `-1` when there is none. */
@@ -120,11 +147,48 @@ function decode(bytes: Uint8Array): string {
 }
 
 /**
+ * The index of the first row whose quotes cannot be relied on, or `-1`.
+ *
+ * The parser is a lenient one. It takes a quote that is never closed for the start of a
+ * value that goes over line breaks, and reads on: the rows below end up inside one cell,
+ * which would then be somebody's name. Only a row that holds a line break can have taken in
+ * another one, so each of those is read once more, alone and strictly, from the lines it
+ * was made of. A value that a spreadsheet wrote over several lines passes. A quote inside a
+ * value of one line stays what it always was, a character of that value.
+ */
+function firstBrokenRow(text: string, rows: string[][], delimiter: string): number {
+	const lines = text.split(LINE_BREAK);
+	// Every row ends one line, and every line break inside a cell of it ends one more.
+	let line = 0;
+	for (const [index, cells] of rows.entries()) {
+		const breaks = cells.map((cell) => cell.match(LINE_BREAK)?.length ?? 0);
+		const count = 1 + breaks.reduce((sum, each) => sum + each, 0);
+		if (count > 1) {
+			const record = lines.slice(line, line + count).join("\n");
+			if (!isStrictCsv(record, delimiter)) return index;
+		}
+		line += count;
+	}
+	return -1;
+}
+
+/** Whether every quote of `text` opens or closes a value, or stands doubled inside one. */
+function isStrictCsv(text: string, delimiter: string): boolean {
+	try {
+		parseCsv(text, { delimiter, strict: true });
+		return true;
+	} catch (err) {
+		if (err instanceof SyntaxError) return false;
+		throw err;
+	}
+}
+
+/**
  * The most frequent delimiter of the first line that is not blank, leaving out what is inside
  * quotes. The comma, when no other one is the most frequent alone.
  */
 function detectDelimiter(text: string): string {
-	const line = text.split(/\r\n|\r|\n/).find((l) => l.trim() !== "") ?? "";
+	const line = text.split(LINE_BREAK).find((l) => l.trim() !== "") ?? "";
 	const counts = DELIMITERS.map(() => 0);
 	let quoted = false;
 	for (const char of line) {

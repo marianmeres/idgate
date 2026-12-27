@@ -156,6 +156,9 @@ somebody has a new address, change the address and keep the id.
 
 - The values are separated by a comma, a semicolon or a tab. The file is UTF-8, or UTF-16 with a
   byte-order mark. In a spreadsheet choose "CSV UTF-8", or letters such as `č` may be lost.
+- A value that holds the separator stands in quotes, which a spreadsheet writes by itself. A quote
+  that is not closed ends the reading: its row and every row after it are skipped, because where
+  that value ends cannot be told.
 - A row is skipped when its id or its address is not valid, or when an earlier row has the same
   one. A group name that is not valid is left out, and the row stays.
 - What is wrong is one warning in the log of the program, with the file, the rows and the reasons.

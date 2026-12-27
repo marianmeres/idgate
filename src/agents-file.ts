@@ -20,6 +20,7 @@ import {
 	findColumn,
 	readCsvTable,
 	reportOnce,
+	unreadRows,
 } from "./csv-table.ts";
 import { hasInvalidGroup, isIdentityId, normalizeGroups } from "./identity.ts";
 import type { Identity } from "./kit.ts";
@@ -51,7 +52,8 @@ const HASH_COLUMN = ["token_hash", "token-hash", "hash"];
  * The first row names the columns, in any order: `id` and `token_hash` are needed, `name`
  * and `groups` are not. A row is skipped when its id or its hash is not valid, or when an
  * earlier row has either of them, even one that was skipped itself: of two rows that claim
- * the same token, the second may be the wrong agent.
+ * the same token, the second may be the wrong agent. A quote that is not closed ends the
+ * reading, as in the people file.
  *
  * A missing file is no agents and nothing to log. What is wrong with one that is there is one
  * warning, not repeated until its text changes. Whether an id is also a person's is not
@@ -87,6 +89,12 @@ function readAgents(table: CsvTable): { agents: AgentRow[]; problem: string | nu
 	const nameColumn = findColumn(table, NAME_COLUMN);
 	const groupsColumn = findColumn(table, GROUPS_COLUMN);
 	const hashColumn = findColumn(table, HASH_COLUMN);
+
+	// When the reading stopped at the first row, there are no columns to miss.
+	const unread = unreadRows(table);
+	if (table.columns.length === 0 && unread.length > 0) {
+		return { agents: [], problem: `: ${describeRows(unread)}` };
+	}
 
 	const missing: string[] = [];
 	if (idColumn === -1) missing.push('no "id" column');
@@ -135,6 +143,7 @@ function readAgents(table: CsvTable): { agents: AgentRow[]; problem: string | nu
 		});
 	}
 
+	problems.push(...unread);
 	// Column names alone are fine: the last agent was taken out.
 	return {
 		agents,

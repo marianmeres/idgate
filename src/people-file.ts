@@ -17,6 +17,7 @@ import {
 	findColumn,
 	readCsvTable,
 	reportOnce,
+	unreadRows,
 } from "./csv-table.ts";
 import {
 	hasInvalidGroup,
@@ -43,7 +44,8 @@ const GROUPS_COLUMN = ["groups", "skupiny"];
  * The first row names the columns, in any order: `id` and `email` are needed, `name` and
  * `groups` are not. A row is skipped when its id or its address is not valid, or when an
  * earlier row has either of them, even one that was skipped itself: of two rows that claim
- * the same id, the second may be the wrong person.
+ * the same id, the second may be the wrong person. A quote that is not closed ends the
+ * reading: its row and every row after it are skipped, because what they claim is not known.
  *
  * What is wrong is one warning, not repeated until its text changes.
  *
@@ -78,6 +80,12 @@ function readPeople(table: CsvTable): { people: Identity[]; problem: string | nu
 	const emailColumn = findColumn(table, EMAIL_COLUMN);
 	const nameColumn = findColumn(table, NAME_COLUMN);
 	const groupsColumn = findColumn(table, GROUPS_COLUMN);
+
+	// When the reading stopped at the first row, there are no columns to miss.
+	const unread = unreadRows(table);
+	if (table.columns.length === 0 && unread.length > 0) {
+		return { people: [], problem: `: ${describeRows(unread)}` };
+	}
 
 	const missing: string[] = [];
 	if (idColumn === -1) missing.push('no "id" column');
@@ -124,6 +132,7 @@ function readPeople(table: CsvTable): { people: Identity[]; problem: string | nu
 		});
 	}
 
+	problems.push(...unread);
 	if (problems.length > 0) return { people, problem: `: ${describeRows(problems)}` };
 	return { people, problem: people.length === 0 ? " lists nobody" : null };
 }
