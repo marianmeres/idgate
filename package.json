@@ -39,6 +39,7 @@
     "format": "biome check --write .",
     "test": "node --test --env-file-if-exists=.env \"tests/**/*.test.ts\"",
     "test:watch": "node --test --watch --env-file-if-exists=.env \"tests/**/*.test.ts\"",
+    "new-token": "node src/cli/new-token.ts",
     "ci": "pnpm run typecheck && pnpm run lint && pnpm test",
     "prepublishOnly": "pnpm run ci && pnpm run build",
     "publish:npm": "pnpm run build && pnpm publish --ignore-scripts",
