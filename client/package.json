@@ -1,0 +1,28 @@
+{
+  "name": "idgate-client",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The page of idgate: a Svelte 5 app that Vite builds into ../dist/client, which the package ships.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && prettier --check \"**/*.svelte\"",
+    "format": "prettier --write \"**/*.svelte\""
+  },
+  "devDependencies": {
+    "@marianmeres/http-utils": "^3.0.0",
+    "@marianmeres/stuic": "^3.223.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.5",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4"
+  }
+}

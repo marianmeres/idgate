@@ -1,0 +1,31 @@
+{
+	// For `svelte-check`, which `pnpm run check:client` runs. Vite does the compiling, so
+	// nothing is emitted from here.
+	//
+	// The TypeScript is a dependency of this package: `svelte-check` does not work with the
+	// version that the rest of the repository uses.
+	"compilerOptions": {
+		"target": "es2024",
+		// `dom.asynciterable` is for the server's modules that `src/lib/types.ts` leads to
+		"lib": ["es2024", "dom", "dom.iterable", "dom.asynciterable"],
+		"module": "esnext",
+		// as Vite resolves; `nodenext` finds no `.svelte` file
+		"moduleResolution": "bundler",
+		// Node is for `vite.config.ts` and for the server's modules
+		"types": ["vite/client", "node"],
+
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"noImplicitOverride": true,
+		"noFallthroughCasesInSwitch": true,
+		"skipLibCheck": true,
+
+		"verbatimModuleSyntax": true,
+		"erasableSyntaxOnly": true,
+		"allowImportingTsExtensions": true,
+		"isolatedModules": true,
+
+		"noEmit": true
+	},
+	"include": ["src/**/*.ts", "src/**/*.svelte", "*.ts"]
+}

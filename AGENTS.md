@@ -3,6 +3,7 @@
 ## Quick Reference
 
 - **Stack**: TypeScript (erasable-only), Node LTS (`.node-version`), pnpm, `node:test`, Biome.
+  The page: Svelte 5, Vite, Tailwind 4, `@marianmeres/stuic`.
 - **Install**: `pnpm install` | **Test**: `pnpm test` | **Check all**: `pnpm run ci` |
   **Build**: `pnpm run build`
 
@@ -15,10 +16,14 @@ src/demino.ts    the entry point "./demino", middleware for an app on demino; im
 src/main.ts      the program: an instance out of the environment; `healthcheck.ts` is its check.
                  No other module reads the environment
 src/             library source, run by Node straight from `.ts`
+client/          the page, a workspace package of its own that is not published by itself. It
+                 is built with the texts of `src/i18n/`, and `client/src/lib/types.ts` takes
+                 the server's types; nothing else of the server gets into it
 tests/           `node:test` suites (`*.test.ts`), import from `../src/*.ts`, never from dist
 example/         a deployment to try things on: `pnpm run dev`. Its people are made up, and its
                  secret and its one access token are public
-dist/            `tsc -p tsconfig.build.json` output; gitignored; the only thing published
+dist/            `tsc -p tsconfig.build.json` output, and in `dist/client/` the built page;
+                 gitignored; the only thing published
 docs/            longer-form docs, per domain when they appear
 tmp/             scratch, gitignored
 ```
@@ -36,6 +41,7 @@ tmp/             scratch, gitignored
    committing; `pnpm run lint` is the read-only check CI runs. Markdown is formatted too
    (tables aligned, front matter as YAML); Markdown that is data (prompts, LLM context,
    fixtures, golden files) must first be excluded in `files.includes` (`"!prompts"`).
+   Biome leaves `.svelte` files alone: Prettier formats them, in the same style.
 4. **Tests** — `node:test` + `node:assert/strict`; one `*.test.ts` per module under `tests/`.
    `.env` is loaded if present (`--env-file-if-exists`), see `.env.example`.
 5. **Publishing** — `dist` only (`files`), `exports` with `types` first. Releasing is a
@@ -48,6 +54,10 @@ tmp/             scratch, gitignored
    builds and then publishes with `--ignore-scripts`, skipping `prepublishOnly`. That
    script has no gate of its own, so only a release calls it. A bare `pnpm publish` still
    runs `ci` then `build` via `prepublishOnly`.
+6. **The page** — a component of `@marianmeres/stuic` before one of your own. No text below
+   14 px and no colour but the theme's (`tests/client-rules.test.ts`). Every address is
+   relative, because the mount path is not known. Every text comes from `t()`, with its key in
+   both catalogs, and there is no `{@html}`. What the browser keeps is under `idgate:*`.
 
 ## Before Making Changes
 

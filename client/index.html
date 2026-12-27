@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="color-scheme" content="light dark" />
+		<title>idgate</title>
+		<link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+		<!-- Light or dark, before anything is painted. A file, since the page runs no inline script. -->
+		<script vite-ignore src="./scheme.js"></script>
+	</head>
+	<body>
+		<!--
+			The deployment's look, from the server. It sets the tokens that the page's own
+			stylesheet sets too, so it has to come after that one, which the build puts at the end
+			of the head. That is why it is here, and before anything that is painted.
+		-->
+		<link vite-ignore rel="stylesheet" href="./theme.css" />
+		<div id="app"></div>
+		<script type="module" src="./src/main.ts"></script>
+	</body>
+</html>

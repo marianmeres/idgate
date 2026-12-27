@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+/* The UI library's styles, by path since its package exports none. The theme in them is only
+   a stand-in for the deployment's own, which `index.html` loads after this file. */
+@import "../node_modules/@marianmeres/stuic/dist/index.css";
+
+/* `dark:` goes by the class on the root element, which the page sets, not by the system. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* The theme's tokens as utility classes, such as `bg-background`. The library's components
+   use these classes too, and it leaves the mapping to the page. A class for a token that is
+   not listed here does nothing, without a warning. */
+@theme {
+	--color-background: var(--stuic-color-background);
+	--color-foreground: var(--stuic-color-foreground);
+	--color-muted: var(--stuic-color-muted);
+	--color-muted-foreground: var(--stuic-color-muted-foreground);
+	--color-surface: var(--stuic-color-surface);
+	--color-surface-foreground: var(--stuic-color-surface-foreground);
+	--color-surface-1: var(--stuic-color-surface-1);
+	--color-surface-1-foreground: var(--stuic-color-surface-1-foreground);
+	--color-border: var(--stuic-color-border);
+	--color-input: var(--stuic-color-input);
+	--color-ring: var(--stuic-color-ring);
+
+	--color-primary: var(--stuic-color-primary);
+	--color-primary-foreground: var(--stuic-color-primary-foreground);
+	--color-accent: var(--stuic-color-accent);
+	--color-accent-foreground: var(--stuic-color-accent-foreground);
+	--color-destructive: var(--stuic-color-destructive);
+	--color-destructive-foreground: var(--stuic-color-destructive-foreground);
+	--color-warning: var(--stuic-color-warning);
+	--color-warning-foreground: var(--stuic-color-warning-foreground);
+	--color-success: var(--stuic-color-success);
+	--color-success-foreground: var(--stuic-color-success-foreground);
+	--color-info: var(--stuic-color-info);
+	--color-info-foreground: var(--stuic-color-info-foreground);
+
+	--color-surface-primary: var(--stuic-color-surface-primary);
+	--color-surface-primary-foreground: var(--stuic-color-surface-primary-foreground);
+	--color-surface-primary-border: var(--stuic-color-surface-primary-border);
+	--color-surface-accent: var(--stuic-color-surface-accent);
+	--color-surface-accent-foreground: var(--stuic-color-surface-accent-foreground);
+	--color-surface-accent-border: var(--stuic-color-surface-accent-border);
+	--color-surface-destructive: var(--stuic-color-surface-destructive);
+	--color-surface-destructive-foreground: var(
+		--stuic-color-surface-destructive-foreground
+	);
+	--color-surface-destructive-border: var(--stuic-color-surface-destructive-border);
+	--color-surface-warning: var(--stuic-color-surface-warning);
+	--color-surface-warning-foreground: var(--stuic-color-surface-warning-foreground);
+	--color-surface-warning-border: var(--stuic-color-surface-warning-border);
+	--color-surface-success: var(--stuic-color-surface-success);
+	--color-surface-success-foreground: var(--stuic-color-surface-success-foreground);
+	--color-surface-success-border: var(--stuic-color-surface-success-border);
+	--color-surface-info: var(--stuic-color-surface-info);
+	--color-surface-info-foreground: var(--stuic-color-surface-info-foreground);
+	--color-surface-info-border: var(--stuic-color-surface-info-border);
+}
+
+body {
+	background-color: var(--stuic-color-background);
+	color: var(--stuic-color-foreground);
+}
+
+/* What the browser draws itself, such as a scrollbar. The library sets the dark one only, and
+   without this a page that was switched to light would follow a dark system. */
+:root:not(.dark) {
+	color-scheme: light;
+}
+
+/* No text is below 14 px. The library has this one at 12 px, in a layer, and what is outside
+   of the layers wins. */
+.stuic-email-verify-form-attempts {
+	font-size: var(--text-sm);
+}

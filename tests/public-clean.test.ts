@@ -32,6 +32,21 @@ const PUBLIC = new Set([
 	"midware",
 	"pubsub",
 	"simple-router",
+	// the page's, in client/package.json
+	"stuic",
+	// dependencies of that, and one it only offers to work with
+	"calendar-utils",
+	"countries",
+	"cron-parser",
+	"icons-fns",
+	"item-collection",
+	"paging-store",
+	"parse-boolean",
+	"searchable",
+	"store",
+	"ticker",
+	"tree",
+	"trend-chart",
 	// run by a script of package.json
 	"release",
 ]);

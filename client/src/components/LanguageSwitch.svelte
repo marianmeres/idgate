@@ -1,0 +1,36 @@
+<!--
+	The languages the deployment offers, by their codes. There is nothing to show for one.
+
+	A screen reader is told the name of each, and in that language: the person who looks for it
+	may not read the one that is on.
+-->
+<script lang="ts">
+	import { ButtonGroupRadio } from "@marianmeres/stuic";
+	import { i18n, t } from "../lib/i18n.svelte.ts";
+	import { ownLanguageName } from "../lib/languages.ts";
+
+	const options = $derived(
+		i18n.languages.map((lang) => ({ label: lang.toUpperCase(), value: lang })),
+	);
+
+	// The group also says its value when it is first drawn. That is not a choice, and must not
+	// be kept as one.
+	function choose(lang: string | undefined): void {
+		if (lang !== undefined && lang !== i18n.lang) i18n.choose(lang);
+	}
+</script>
+
+{#if i18n.languages.length > 1}
+	<ButtonGroupRadio
+		{options}
+		bind:value={() => i18n.lang, choose}
+		aria-label={t("login.language")}
+		buttonProps={(index) => {
+			const lang = i18n.languages[index] ?? "";
+			const name = ownLanguageName(lang);
+			return { "aria-label": name, title: name, lang };
+		}}
+		size="sm"
+		class="w-auto"
+	/>
+{/if}

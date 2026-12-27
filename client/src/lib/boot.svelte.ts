@@ -1,0 +1,43 @@
+/**
+ * The page's first question, `GET api/boot`, and what the page knows from its answer.
+ *
+ * @module
+ */
+
+import { api } from "./api.ts";
+import { i18n } from "./i18n.svelte.ts";
+import type { BootPayload, Identity } from "./types.ts";
+
+class Boot {
+	/** The answer, or `null` until it is here. The language is set by then. */
+	payload: BootPayload | null = $state.raw(null);
+	/** Who is signed in. The answer says it first, and signing in and out change it. */
+	identity: Identity | null = $state.raw(null);
+	/** Whether the page cannot start. */
+	failed: boolean = $state(false);
+}
+
+export const boot = new Boot();
+
+/**
+ * Asks, and fills {@link boot}. The `return` parameter of the page's own address goes along as
+ * it is: whether that is an address to go to is the server's to say.
+ *
+ * It never rejects. Without an answer that makes sense, `boot.failed` is set.
+ */
+export async function start(): Promise<void> {
+	try {
+		const payload = await api.get<BootPayload>("api/boot", {
+			query: { return: new URLSearchParams(location.search).get("return") },
+		});
+		// A proxy that is set up wrongly answers with a page of its own, and with a 200.
+		if (!Array.isArray(payload?.languages))
+			throw new Error("This is not idgate's answer");
+		i18n.start(payload);
+		boot.identity = payload.identity;
+		boot.payload = payload;
+	} catch (err) {
+		console.error("idgate could not start", err);
+		boot.failed = true;
+	}
+}
