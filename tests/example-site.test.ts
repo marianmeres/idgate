@@ -6,6 +6,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
+import { inspect } from "node:util";
 import { createExampleApp } from "../example/app.ts";
 import type { ExampleSiteOptions } from "../example/site.ts";
 import { startExampleSite } from "../example/site.ts";
@@ -292,4 +293,42 @@ test("the page shows a name as text, whatever is in it", async () => {
 	const page = await (await app(new Request("https://example.com/app/"))).text();
 	assert.ok(page.includes("<h1>Hello &lt;b&gt;Jana&lt;/b&gt;</h1>"));
 	assert.ok(page.includes("You are in no group."));
+});
+
+test("the app prints no cookie and no token of a request, as it is written", async (t) => {
+	// What reaches the console while the app answers, whichever way, in full depth: a request
+	// that is printed as an object has its headers three levels down.
+	const printed: string[] = [];
+	for (const method of ["debug", "log", "info", "warn", "error"] as const) {
+		t.mock.method(console, method, (...args: unknown[]) => {
+			printed.push(inspect(args, { depth: null }));
+		});
+	}
+	const session = "a-session-that-is-somebody";
+	const headers = {
+		cookie: `idgate_example=${session}`,
+		authorization: `Bearer ${EXAMPLE_TOKEN}`,
+	};
+	const answer: IdentityAnswer = {
+		identity: null,
+		loginUrl: "https://example.com/id/",
+		logoutUrl: "https://example.com/id/api/logout",
+		setCookies: [],
+	};
+	const kits = [
+		{ ask: async () => answer },
+		{ ask: () => Promise.reject(new Error("idgate is down")) },
+	];
+	for (const kit of kits) {
+		// No logger is set here: the one the app comes with is what a copy of it has.
+		const app = createExampleApp({ mountPath: "/app", kit });
+		for (const path of ["/app/", "/app/api/me", "/app/api/staff", "/app/nothing"]) {
+			const res = await app(new Request(`https://example.com${path}`, { headers }));
+			await res.body?.cancel();
+		}
+	}
+	const all = printed.join("\n");
+	assert.equal(all.includes(session), false, "the cookie was printed");
+	assert.equal(all.includes(EXAMPLE_TOKEN), false, "the token was printed");
+	assert.match(all, /idgate is down/, "an error is still printed");
 });

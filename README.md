@@ -120,7 +120,9 @@ import {
 import { loginAddress } from "@marianmeres/idgate/kit";
 // …
 export function createExampleApp({ mountPath, kit }: ExampleAppOptions): Demino {
-	const app = demino(mountPath, [noStore, identify(kit)]);
+	// The logger is not for decoration. Without one, demino prints every request with its
+	// headers, and the session's cookie and an agent's token are among them.
+	const app = demino(mountPath, [noStore, identify(kit)], { logger: console });
 
 	app.get("/", (req, _info, ctx) => {
 		const { identity, loginUrl, logoutUrl } = identityAnswerOf(ctx);
@@ -141,8 +143,9 @@ export function createExampleApp({ mountPath, kit }: ExampleAppOptions): Demino 
 }
 ```
 
-Give such an app a logger, as in `app.logger(console)`. By itself demino prints every request with its
-headers, and [the cookie and the token are among them](./docs/security.md#what-an-app-has-to-look-after).
+Keep the logger when you copy this. With `console`, or one of your own that has no `access` method,
+demino prints errors only, and never
+[the cookie and the token of a request](./docs/security.md#what-an-app-has-to-look-after).
 
 The whole of it is
 [`example/app.ts`](https://github.com/marianmeres/idgate/blob/HEAD/example/app.ts). An app in

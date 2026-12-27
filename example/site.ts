@@ -78,7 +78,7 @@ export async function startExampleSite(
 			kit: createIdentityKit({ url: `${origin}/id` }),
 		});
 		const inside = createExampleApp({ mountPath: "/inside", kit: idgate.kit });
-		// Without this, demino prints a line for every request.
+		// The apps of the site log where its idgate does.
 		for (const each of [app, inside]) each.logger(idgate.options.logger);
 
 		site = deminoCompose([idgate.app, app, inside]);

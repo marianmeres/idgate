@@ -28,7 +28,9 @@ export interface ExampleAppOptions {
 }
 
 export function createExampleApp({ mountPath, kit }: ExampleAppOptions): Demino {
-	const app = demino(mountPath, [noStore, identify(kit)]);
+	// The logger is not for decoration. Without one, demino prints every request with its
+	// headers, and the session's cookie and an agent's token are among them.
+	const app = demino(mountPath, [noStore, identify(kit)], { logger: console });
 
 	app.get("/", (req, _info, ctx) => {
 		const { identity, loginUrl, logoutUrl } = identityAnswerOf(ctx);
