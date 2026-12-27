@@ -66,6 +66,10 @@ Docker Compose does, and so does Node when it is asked to: `node --env-file=.env
 | `logger`                           |                        | a logger that writes to the console | An object with `debug`, `log`, `warn` and `error`. `console` works                                                                                              |
 | `now`                              |                        | the clock                           | A function that gives the time in milliseconds. For tests                                                                                                       |
 
+The path of `publicUrl` is made of plain characters, as `/id` and `/docs/id` are. One with `[`, `]`,
+`:`, `*` or `;` in it is refused, and so is one with a `%` or with what an address writes with one,
+such as a space or a letter with an accent.
+
 What an option of `otp` or `limits` does not say keeps its default, so
 `{ otp: { maxAttempts: 3 } }` changes one thing. A name that does not exist there is refused.
 

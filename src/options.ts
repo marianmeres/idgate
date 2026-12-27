@@ -207,8 +207,11 @@ const HOST_NAME = /^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/;
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9a-z-]+$/;
 /** Enough of a check for an address that is only shown: no spaces, and an `@` inside. */
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
-/** The characters demino takes no mount path with. */
-const NOT_IN_MOUNT_PATH = /[[\]:*]/;
+/**
+ * What no mount path holds: `[`, `]`, `:` and `*` mean something to demino's router, and a
+ * `;` would end the `Path` of the cookies.
+ */
+const NOT_IN_MOUNT_PATH = /[[\]:*;]/;
 
 /**
  * Checks every option, fills in the defaults, and works out what follows from the public
@@ -345,7 +348,16 @@ function resolvePublicUrl(input: unknown): {
 	if (NOT_IN_MOUNT_PATH.test(basePath)) {
 		throw fail(
 			name,
-			`must not have any of "[", "]", ":" and "*" in its path, got ${show(input)}`,
+			`must not have any of "[", "]", ":", "*" and ";" in its path, got ${show(input)}`,
+		);
+	}
+	// The parsed URL has escaped what a path cannot hold as it is: a space, a quote, a letter
+	// outside ASCII. A file is served by its unescaped path, which does not start with an
+	// escaped mount path, so there would be no page under one.
+	if (basePath.includes("%")) {
+		throw fail(
+			name,
+			`must not have a "%" in its path, nor a character that is written with one, such as a space or a letter with an accent, got ${show(input)}`,
 		);
 	}
 	return { origin: url.origin, hostname: url.hostname, basePath, secure };

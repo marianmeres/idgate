@@ -6,10 +6,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { AGENTS_FILE } from "../src/agents-file.ts";
+import { ConfigError } from "../src/options.ts";
 import { PEOPLE_FILE } from "../src/people-file.ts";
 import { newToken } from "../src/tokens.ts";
 import type { TestIdgate, TestIdgateInput } from "./helpers.ts";
-import { agentsFile, CLIENT_DIR, JANA, signInAs, withTestIdgate } from "./helpers.ts";
+import {
+	agentsFile,
+	CLIENT_DIR,
+	createTestIdgate,
+	JANA,
+	signInAs,
+	withTestIdgate,
+} from "./helpers.ts";
 
 /** Written out, and not imported, so that a change of the policy is a change here too. */
 const PAGE_CSP =
@@ -293,4 +301,38 @@ describe("the mount path without its slash", () => {
 		withTestIdgate({ publicUrl: "https://example.com" }, async (t) => {
 			await assertPage(await t.fetch(""));
 		}));
+});
+
+describe("a mount path with any character in it", () => {
+	// What the options let through has to work: a path that starts and then serves no page,
+	// or sets no cookie, is found by nobody until somebody tries to sign in.
+	test("is refused at the start, or has the page and gives a code", async () => {
+		const characters = Array.from({ length: 0x7f }, (_, code) =>
+			String.fromCharCode(code),
+		);
+		let served = 0;
+		for (const character of [...characters, "á", "\u00a0", "€"]) {
+			const publicUrl = `https://example.com/a${character}b`;
+			let t: TestIdgate;
+			try {
+				t = await createTestIdgate({ publicUrl });
+			} catch (err) {
+				assert.ok(err instanceof ConfigError, `${publicUrl}: ${err}`);
+				continue;
+			}
+			try {
+				const page = await t.fetch("/");
+				assert.equal(page.status, 200, `the page of ${publicUrl}`);
+				await page.body?.cancel();
+				const res = await t.post("/api/otp/request", { email: JANA.email });
+				assert.equal(res.status, 200, `a code at ${publicUrl}`);
+				assert.notDeepEqual(res.headers.getSetCookie(), [], publicUrl);
+				await res.body?.cancel();
+				served++;
+			} finally {
+				await t.dispose();
+			}
+		}
+		assert.ok(served > 60, "the letters and the digits are let through");
+	});
 });

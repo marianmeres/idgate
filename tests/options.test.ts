@@ -111,6 +111,11 @@ describe("the public URL", () => {
 			"https://example.com/a:b",
 			"https://example.com/a*",
 			"https://example.com/[a]",
+			"https://example.com/a;b",
+			"https://example.com/a%20b",
+			"https://example.com/a%b",
+			"https://example.com/a b",
+			"https://example.com/prihlásenie",
 		]) {
 			refuses({ publicUrl }, "publicUrl");
 		}
