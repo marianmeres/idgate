@@ -19,4 +19,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # `ci` ends with the browser tests. The page's own Playwright fetches the Chromium that
+      # belongs to its version, and the system libraries which a bare runner lacks.
+      - run: pnpm --filter idgate-client exec playwright install --with-deps chromium
       - run: pnpm run ci

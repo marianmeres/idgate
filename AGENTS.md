@@ -39,6 +39,10 @@ Dockerfile, docker-compose.yaml, .env.example
                  the image, made from a `dist/` that is built before, and one deployment of it.
                  A new environment variable goes into `.env.example` too:
                  `tests/deployment.test.ts`
+.github/workflows/
+                 `ci.yml` runs `pnpm run ci` for every push. `build-image.yml` builds and pushes
+                 the image when the tag of a release arrives. Neither publishes to npm. What they
+                 do is pinned by `tests/workflows.test.ts`
 tmp/             scratch, gitignored
 ```
 

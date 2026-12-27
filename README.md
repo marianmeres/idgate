@@ -56,6 +56,9 @@ registry. Run it before a release. It publishes nothing.
 network for the base image. It pushes nothing, and removes the containers, the network and the
 image that it made.
 
+GitHub runs `pnpm run ci` for every push. For the tag of a release it also builds the image, and
+pushes it to `ghcr.io/marianmeres/idgate` under the version.
+
 ## License
 
 [MIT](./LICENSE)
