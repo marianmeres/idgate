@@ -3,6 +3,7 @@
  *
  * {@link buildOtpMail} writes it and {@link sendMail} hands it over. The first is pure: the
  * caller reads the deployment's own texts, so that an edit of them shows in the next mail.
+ * Both are for an instance that has `mail`, and throw for one that has none.
  * The HTML body comes out of `@marianmeres/safe-html` templates, which escape every value
  * put in them, whether it comes from the identity source or from a deployment's text.
  *
@@ -15,7 +16,7 @@ import type { SendOptions } from "@marianmeres/send-email";
 import { messagesFor } from "./i18n/catalogs.ts";
 import type { Messages } from "./i18n/core.ts";
 import { createT } from "./i18n/core.ts";
-import type { ResolvedOptions } from "./options.ts";
+import type { MailOptions, ResolvedOptions } from "./options.ts";
 
 /** What a mail is written with, whoever it goes to. */
 export interface MailContext {
@@ -80,7 +81,7 @@ export function buildOtpMail(c: MailContext, m: OtpMailInput): SendOptions {
 
 	return {
 		to: m.to,
-		from: o.mail.from,
+		from: mailOf(o).from,
 		subject,
 		text: `${text}\n`,
 		html: htmlDocument(lang, subject, body),
@@ -94,7 +95,7 @@ export function buildOtpMail(c: MailContext, m: OtpMailInput): SendOptions {
  * rejects with what the transport threw.
  */
 export async function sendMail(o: ResolvedOptions, message: SendOptions): Promise<void> {
-	const { transport } = o.mail;
+	const { transport } = mailOf(o);
 	try {
 		const { externalId } = await transport.send(message);
 		o.logger.debug(`Mail sent through ${transport.name} (${externalId})`);
@@ -103,6 +104,12 @@ export async function sendMail(o: ResolvedOptions, message: SendOptions): Promis
 		o.logger.error(`Mail not sent through ${transport.name}: ${reason}`);
 		throw err;
 	}
+}
+
+/** The option `mail`. No route that sends anything is there without it. */
+function mailOf(o: ResolvedOptions): MailOptions {
+	if (o.mail === null) throw new Error("This instance has no mail to send with");
+	return o.mail;
 }
 
 /** A subject is a header, and a line break in one would start the next header. */

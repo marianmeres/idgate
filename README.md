@@ -10,10 +10,12 @@ script or an AI agent, sends an access token with each request. For both, idgate
 question for an app: **who does this request belong to?** So no app needs a sign-in of its own.
 
 - It says who somebody is, with a list of groups. **What they may do is each app's decision.**
-- Who exists is in two CSV files, or in a source of your own. Taking a row out works at once.
+- Who exists is in CSV files, or in a source of your own. Taking a row out works at once.
 - There is no database. idgate stores nothing but an access log, and that only if you want one.
-- It has no passwords, no sign-up and no sign-in with Google or the like, and no screen to manage
-  people.
+- It has no sign-up, no sign-in with Google or the like, and no screen to manage people.
+- A deployment without a mail server can turn
+  [passwords](./docs/configuration.md#the-passwords) on. The operator sets them, and there is no
+  page to change or to reset one.
 - It does not sign people in across unrelated domains. The apps share a host, or a parent domain.
 
 ## Where it runs
@@ -76,7 +78,8 @@ console.log(`Open ${server.url}/`);
 SESSION_SECRET="$(openssl rand -hex 32)" node server.mjs
 ```
 
-[The configuration](./docs/configuration.md#mail) shows how to send real mail.
+[The configuration](./docs/configuration.md#mail) shows how to send real mail, and
+[how to do without mail](./docs/configuration.md#the-passwords).
 
 ### With Docker
 
@@ -170,13 +173,13 @@ pnpm run example
 ```
 
 Open http://127.0.0.1:21492/app/ and sign in as `jana@example.com`. The code is printed where the
-site runs.
+site runs, and so is her password: the example has both ways to sign in.
 
 ## Documents
 
 | Document                                 | What is in it                                                                 |
 | ---------------------------------------- | ----------------------------------------------------------------------------- |
-| [Configuration](./docs/configuration.md) | Every option and variable, the people, the agents and their tokens, the look  |
+| [Configuration](./docs/configuration.md) | Every option and variable, the people, the agents, the passwords, the look    |
 | [The contract](./docs/contract.md)       | What an app asks and what it does with the answer, in any language            |
 | [Inside an app](./docs/embedding.md)     | An app that works alone, and the switch to a site's idgate                    |
 | [Deploying](./docs/deploy.md)            | Docker Compose, the reverse proxy, the network for the apps, upgrades         |

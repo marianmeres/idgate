@@ -3,9 +3,10 @@
  * repository.
  *
  * It turns the environment into options, makes the mail transport that `MAIL_TRANSPORT`
- * names, starts the server, and closes it on `SIGTERM` and `SIGINT`. A setting that cannot
- * work ends it with its message and exit code `1`. When it is imported, nothing runs, and
- * {@link startServer} is there for a host that has its options from somewhere else.
+ * names, if it names one, starts the server, and closes it on `SIGTERM` and `SIGINT`. A
+ * setting that cannot work ends it with its message and exit code `1`. When it is imported,
+ * nothing runs, and {@link startServer} is there for a host that has its options from
+ * somewhere else.
  *
  * Only this module and `healthcheck.ts` read the environment.
  *
@@ -169,15 +170,19 @@ async function main(): Promise<void> {
 	let server: IdgateServer;
 	try {
 		const { options, mail, listen } = resolveEnvOptions(env);
-		const transport = createMailTransport(mail.kind, env, logger);
+		const transport = mail && createMailTransport(mail.kind, env, logger);
 		server = await startServer(
-			{ ...options, logger, mail: { transport, from: mail.from } },
+			{
+				...options,
+				logger,
+				mail: mail && transport && { transport, from: mail.from },
+			},
 			listen,
 		);
 		// A wrong SMTP setting shows now, and not when somebody waits for a code. The server
 		// goes on either way, because a mail server may be away only for a while.
-		if (mail.kind === "smtp") {
-			transport.verify?.().then(
+		if (mail?.kind === "smtp") {
+			transport?.verify?.().then(
 				() => logger.log("The mail server can be reached"),
 				(err: unknown) =>
 					logger.warn(

@@ -1,5 +1,6 @@
 /**
- * The access log: who asked for a code, who signed in or failed to, and who signed out.
+ * The access log: who asked for a code, who signed in or failed to, with a code or with a
+ * password, and who signed out.
  *
  * A record goes to every place that is set: first to a file of `logDir`, then to the host's
  * own function, `onAccess`. The caller learns whether all of them took it, and so can refuse
@@ -39,6 +40,9 @@ export const ACCESS_EVENTS = [
 /** What happened. */
 export type AccessEvent = (typeof ACCESS_EVENTS)[number];
 
+/** What a person signs in with: a code that was sent by mail, or a password. */
+export type SignInMethod = "code" | "password";
+
 /** One event, as the caller hands it over. The log adds the time. */
 export interface AccessEntry {
 	event: AccessEvent;
@@ -48,6 +52,8 @@ export interface AccessEntry {
 	id?: string;
 	/** Whether the address is a person's, for `otp_requested`. */
 	known?: boolean;
+	/** What was shown, for `login_ok` and `login_failed`. */
+	method?: SignInMethod;
 	/** Why it failed, for `login_failed`. */
 	reason?: string;
 }
@@ -107,7 +113,16 @@ export interface AccessLog {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The keys of a line, in the order they are written. */
-const LINE_KEYS = ["time", "event", "email", "ip", "id", "known", "reason"] as const;
+const LINE_KEYS = [
+	"time",
+	"event",
+	"email",
+	"ip",
+	"id",
+	"known",
+	"method",
+	"reason",
+] as const;
 /** What some readers take for a line break, and JSON leaves as it is. */
 const LINE_BREAKS = /[\u0085\u2028\u2029]/g;
 const LF = 0x0a;
@@ -261,7 +276,7 @@ function createLogFiles(o: AccessLogOptions & { logDir: string }) {
 
 /** The entry with its time, and with no key that is unset or not one of a record's. */
 function toRecord(entry: AccessEntry, time: string): AccessRecord {
-	const { event, email, ip, id, known, reason } = entry;
+	const { event, email, ip, id, known, method, reason } = entry;
 	return {
 		time,
 		event,
@@ -269,6 +284,7 @@ function toRecord(entry: AccessEntry, time: string): AccessRecord {
 		ip,
 		...(id !== undefined && { id }),
 		...(known !== undefined && { known }),
+		...(method !== undefined && { method }),
 		...(reason !== undefined && { reason }),
 	};
 }

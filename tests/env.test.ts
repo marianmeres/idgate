@@ -29,7 +29,7 @@ const read = (more: Variables = {}): EnvOptions => {
 const resolve = ({ options, mail }: EnvOptions) =>
 	resolveOptions({
 		...options,
-		mail: { transport: createMockTransport(), from: mail.from },
+		mail: mail && { transport: createMockTransport(), from: mail.from },
 	});
 
 /** Asserts a `ConfigError` that names `variable`. */
@@ -97,7 +97,10 @@ describe("the optional variables", () => {
 		LIMIT_OTP_PER_EMAIL: "4",
 		LIMIT_OTP_PER_IP: "40",
 		LIMIT_VERIFY_PER_IP: "50",
+		LIMIT_PASSWORD_PER_EMAIL: "6",
+		LIMIT_PASSWORD_PER_IP: "60",
 		LOG_RETENTION_MONTHS: "0",
+		PASSWORDS: "True",
 		MAIL_TRANSPORT: "Mock",
 		HOST: "0.0.0.0",
 		PORT: "8080",
@@ -109,6 +112,7 @@ describe("the optional variables", () => {
 			publicUrl: "https://example.com/id",
 			sessionSecret: "s".repeat(32),
 			configDir: "/srv/idgate/config",
+			passwords: true,
 			logDir: "/srv/idgate/log",
 			languages: ["sk", "en", "de"],
 			defaultLanguage: "en",
@@ -126,6 +130,8 @@ describe("the optional variables", () => {
 				otpRequestPerEmail: { max: 4, perSeconds: 3600 },
 				otpRequestPerIp: { max: 40, perSeconds: 3600 },
 				otpVerifyPerIp: { max: 50, perSeconds: 3600 },
+				passwordPerEmail: { max: 6, perSeconds: 3600 },
+				passwordPerIp: { max: 60, perSeconds: 3600 },
 			},
 			logRetentionMonths: 0,
 		});
@@ -139,6 +145,7 @@ describe("the optional variables", () => {
 		assert.equal(o.clientIpHeader, "x-real-ip");
 		assert.deepEqual(o.otp, { codeLength: 6, ttlSeconds: 900, maxAttempts: 3 });
 		assert.equal(o.limits.otpRequestCooldownSeconds, 30);
+		assert.equal(o.passwords, true);
 	});
 
 	test("a blank one is the same as none", () => {
@@ -167,15 +174,76 @@ describe("the optional variables", () => {
 		assert.equal(o.limits.otpRequestPerEmail.max, 5);
 		assert.equal(o.limits.otpRequestPerIp.max, 20);
 		assert.equal(o.limits.otpVerifyPerIp.max, 30);
+		assert.equal(o.limits.passwordPerEmail.max, 5);
+		assert.equal(o.limits.passwordPerIp.max, 30);
 		assert.equal(o.logRetentionMonths, 12);
+		assert.equal(o.passwords, false);
 	});
 
 	test("the mail transport is one of three, letter case aside", () => {
 		for (const kind of ["smtp", "mock", "log"]) {
-			assert.equal(read({ MAIL_TRANSPORT: kind }).mail.kind, kind);
-			assert.equal(read({ MAIL_TRANSPORT: kind.toUpperCase() }).mail.kind, kind);
+			assert.equal(read({ MAIL_TRANSPORT: kind }).mail?.kind, kind);
+			assert.equal(read({ MAIL_TRANSPORT: kind.toUpperCase() }).mail?.kind, kind);
 		}
 		refuses({ MAIL_TRANSPORT: "sendgrid" }, "MAIL_TRANSPORT");
+	});
+
+	test("passwords are on with true and off with false, letter case aside", () => {
+		for (const [text, passwords] of [
+			["true", true],
+			["TRUE", true],
+			["false", false],
+			["False", false],
+		] as const) {
+			assert.equal(read({ PASSWORDS: text }).options.passwords, passwords);
+		}
+		assert.equal("passwords" in read().options, false);
+		for (const bad of ["1", "0", "yes", "on", "truthy"]) {
+			refuses({ PASSWORDS: bad }, "PASSWORDS");
+		}
+	});
+});
+
+describe("without mail", () => {
+	const NO_MAIL = { MAIL_TRANSPORT: "none", PASSWORDS: "true" };
+
+	test("there is no mail to make, and the sender's address is not asked for", () => {
+		for (const kind of ["none", "None", " NONE "]) {
+			const { options, mail } = read({
+				...NO_MAIL,
+				MAIL_TRANSPORT: kind,
+				SMTP_FROM: undefined,
+			});
+			assert.equal(mail, null);
+			assert.equal(options.passwords, true);
+		}
+		// an address that is set all the same is left alone
+		assert.equal(read(NO_MAIL).mail, null);
+	});
+
+	test("the options are ones that resolveOptions takes", () => {
+		const o = resolve(read({ ...NO_MAIL, SMTP_FROM: undefined }));
+		assert.equal(o.mail, null);
+		assert.equal(o.passwords, true);
+	});
+
+	test("the other required variables are still required", () => {
+		for (const key of ["PUBLIC_URL", "SESSION_SECRET", "CONFIG_DIR"]) {
+			refuses({ ...NO_MAIL, [key]: undefined }, key);
+		}
+	});
+
+	test("it is refused without passwords, for nobody could sign in", () => {
+		for (const passwords of [undefined, "", "false"]) {
+			assert.throws(
+				() => read({ MAIL_TRANSPORT: "none", PASSWORDS: passwords }),
+				(err: unknown) => {
+					assert.ok(err instanceof ConfigError, `not a ConfigError: ${err}`);
+					assert.match(err.message, /\bMAIL_TRANSPORT\b.*\bPASSWORDS=true\b/);
+					return true;
+				},
+			);
+		}
 	});
 });
 
@@ -188,6 +256,8 @@ describe("numbers", () => {
 			"LIMIT_OTP_PER_EMAIL",
 			"LIMIT_OTP_PER_IP",
 			"LIMIT_VERIFY_PER_IP",
+			"LIMIT_PASSWORD_PER_EMAIL",
+			"LIMIT_PASSWORD_PER_IP",
 			"LOG_RETENTION_MONTHS",
 			"PORT",
 		]) {
@@ -206,6 +276,8 @@ describe("numbers", () => {
 			"LIMIT_OTP_PER_EMAIL",
 			"LIMIT_OTP_PER_IP",
 			"LIMIT_VERIFY_PER_IP",
+			"LIMIT_PASSWORD_PER_EMAIL",
+			"LIMIT_PASSWORD_PER_IP",
 		]) {
 			refuses({ [key]: "0" }, key);
 		}

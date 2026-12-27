@@ -62,8 +62,8 @@ Ignore a field that is not in these tables.
 
 ## The two kinds of identity
 
-- A **person** signed in on idgate's page with a code sent by mail. The browser holds the
-  session as a cookie.
+- A **person** signed in on idgate's page, with a code sent by mail or with a password. The
+  browser holds the session as a cookie.
 - An **agent** is a script or an AI agent. It has no session, and shows an access token with
   every request: `Authorization: Bearer <token>`.
 

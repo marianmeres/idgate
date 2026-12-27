@@ -1,4 +1,4 @@
 {
 	"app.title": "Example club",
-	"login.description": "This is the example deployment of idgate.\nSign in as jana@example.com. The code is printed where the server runs."
+	"login.description": "This is the example deployment of idgate.\nSign in as jana@example.com. The code is printed where the server runs, and her password is in example/password.ts."
 }

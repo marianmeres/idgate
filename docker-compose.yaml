@@ -3,7 +3,8 @@
 #     docker-compose.yaml
 #     .env                   made from `.env.example`
 #     scripts/deploy.sh      starts the version that `.env` names
-#     config/                people.csv, agents.csv, the look and the texts: see `example/config`
+#     config/                people.csv, agents.csv, passwords.csv, the look and the texts: see
+#                            `example/config`
 #     log/                   the access log; writable for uid 1000
 #
 # There is no database service here, and no network to reach one, on purpose: idgate stores

@@ -185,7 +185,10 @@ describe("defaults", () => {
 			otpRequestCooldownSeconds: 30,
 			otpRequestPerIp: { max: 20, perSeconds: 3600 },
 			otpVerifyPerIp: { max: 30, perSeconds: 3600 },
+			passwordPerEmail: { max: 5, perSeconds: 3600 },
+			passwordPerIp: { max: 30, perSeconds: 3600 },
 		});
+		assert.equal(o.passwords, false);
 		assert.equal(o.logRetentionMonths, 12);
 		assert.equal(
 			o.clientDir,
@@ -223,6 +226,7 @@ describe("defaults", () => {
 		assert.equal(o.publicUrl, input.publicUrl);
 		assert.equal(o.sessionSecret, input.sessionSecret);
 		assert.equal(o.configDir, CONFIG_DIR);
+		assert.ok(o.mail && input.mail);
 		assert.equal(o.mail.transport, input.mail.transport);
 		assert.equal(o.mail.from, "idgate@example.com");
 		assert.equal(o.identities, identities);
@@ -261,6 +265,8 @@ describe("defaults", () => {
 			otpRequestCooldownSeconds: 0,
 			otpRequestPerIp: { max: 20, perSeconds: 3600 },
 			otpVerifyPerIp: { max: 2, perSeconds: 60 },
+			passwordPerEmail: { max: 5, perSeconds: 3600 },
+			passwordPerIp: { max: 30, perSeconds: 3600 },
 		});
 		// and the next instance does not inherit them
 		assert.equal(resolved().limits.otpRequestCooldownSeconds, 30);
@@ -289,6 +295,53 @@ describe("defaults", () => {
 	test("a file: URL of the built page becomes a path", () => {
 		const url = new URL("file:///srv/client/");
 		assert.equal(resolved({ clientDir: url }).clientDir, fileURLToPath(url));
+	});
+});
+
+describe("the ways to sign in", () => {
+	test("passwords may be on beside mail, or without it", () => {
+		const both = resolved({ passwords: true });
+		assert.equal(both.passwords, true);
+		assert.notEqual(both.mail, null);
+		for (const mail of [undefined, null]) {
+			const o = resolved({ mail, passwords: true });
+			assert.equal(o.mail, null);
+			assert.equal(o.passwords, true);
+		}
+	});
+
+	test("with neither nobody could sign in, which is refused", () => {
+		for (const mail of [undefined, null]) {
+			for (const passwords of [undefined, false]) {
+				assert.match(refuses({ mail, passwords }, "mail"), /"passwords"/);
+			}
+		}
+	});
+
+	test("passwords that are neither true nor false are refused", () => {
+		for (const passwords of ["true", "false", 1, 0, null, {}]) {
+			refuses({ passwords: passwords as never }, "passwords");
+		}
+	});
+
+	test("a source of the host's own has to say what a password is known by", () => {
+		const identities = { byEmail: async () => null, byId: async () => null };
+		const message = refuses({ identities, passwords: true }, "identities");
+		assert.match(message, /passwordHashByEmail\(\)/);
+		refuses(
+			{
+				identities: { ...identities, passwordHashByEmail: "none" as never },
+				passwords: true,
+			},
+			"identities",
+		);
+		// It is not asked for where nobody signs in with a password.
+		assert.equal(resolved({ identities }).identities, identities);
+		const withHashes = { ...identities, passwordHashByEmail: async () => null };
+		assert.equal(
+			resolved({ identities: withHashes, passwords: true }).identities,
+			withHashes,
+		);
 	});
 });
 
@@ -499,6 +552,8 @@ describe("refused settings", () => {
 				"otpRequestPerEmail",
 				"otpRequestPerIp",
 				"otpVerifyPerIp",
+				"passwordPerEmail",
+				"passwordPerIp",
 			]) {
 				refuses(
 					{ limits: { [limit]: { max: n, perSeconds: 60 } } },
@@ -551,7 +606,7 @@ describe("refused settings", () => {
 		refuses({ supportEmail: 1 as never }, "supportEmail");
 		refuses({ clientIpHeader: "" }, "clientIpHeader");
 		refuses({ clientIpHeader: "x real ip" }, "clientIpHeader");
-		refuses({ mail: undefined as never }, "mail");
+		refuses({ mail: "smtp" as never }, "mail");
 		refuses(
 			{ mail: { transport: {} as never, from: "idgate@example.com" } },
 			"mail.transport",

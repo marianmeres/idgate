@@ -138,7 +138,7 @@ All of [the options](./configuration.md#options) work as in a site. These are di
 | `cookiePath`     | The path of the app: `/docs`. The browser then sends the session to this app and to no other one on the host. It is `/` unless set, and stays so for an app at the root |
 | `sessionSecret`  | One of its own. Keep it as you keep the other secrets of the app                                                                                                        |
 | `clientIpHeader` | The header in which the reverse proxy puts the visitor's address, when there is one                                                                                     |
-| `mail`           | The transport that the app sends its other mail with                                                                                                                    |
+| `mail`           | The transport that the app sends its other mail with. An app that sends none leaves it out, and turns [`passwords`](./configuration.md#the-passwords) on                |
 | `mainSiteUrl`    | Where the page of idgate links back to, such as `https://example.com/docs/`                                                                                             |
 
 `createIdgate` never reads the environment, so the names of your variables are your own.
@@ -148,14 +148,15 @@ is in the browser, or idgate refuses the sign-in: it takes a form only from its 
 
 ## One configuration directory
 
-`configDir` may be the app's own directory. idgate reads `people.csv`, `agents.csv`, `theme.css`,
-`lang/` and `public/` there, and nothing else:
+`configDir` may be the app's own directory. idgate reads `people.csv`, `agents.csv`, `passwords.csv`,
+`theme.css`, `lang/` and `public/` there, and nothing else:
 
 ```
 config/
 ├── docs.json        the app's own
 ├── people.csv
 ├── agents.csv
+├── passwords.csv    when people sign in with a password
 ├── theme.css        for the page of idgate, and for the app if it wants it
 ├── lang/en.json     the texts of both: idgate ignores the names that it does not know
 └── public/          any visitor can fetch this, at /docs/id/public/
@@ -192,6 +193,8 @@ What has to be right in the site before that:
   `people.csv` has to have the same id for the same person, or their things belong to nobody, or to
   somebody else. The same holds for `agents.csv`: copy the rows, and the tokens go on working.
 - **The groups are there** that the app asks for.
+- **The passwords come along**, when the app had them. The site's idgate has `passwords` on, and the
+  rows of `passwords.csv` with the same ids: a hash works wherever it is.
 - An app on another host than idgate needs
   [two settings of the site's idgate](./deploy.md#apps-on-other-hosts-of-the-site).
 

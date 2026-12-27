@@ -23,6 +23,13 @@ export interface IdentitySource {
 	 * is never given the token itself. One without this method has no agents.
 	 */
 	byTokenHash?(hash: string): Promise<Identity | null>;
+	/**
+	 * The hash of the password of the person with this address, as `hashPassword` makes it,
+	 * or `null` when there is no such person or they have no password. A source is never
+	 * given a password, and idgate does the comparing. It is asked only where `passwords` is
+	 * on, and has to be there then.
+	 */
+	passwordHashByEmail?(email: string): Promise<string | null>;
 }
 
 /** The longest address taken. */

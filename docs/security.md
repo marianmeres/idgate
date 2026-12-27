@@ -5,6 +5,7 @@ This page says what it does to know who is calling, what that does not cover, an
 something has leaked.
 
 - [Signing in](#signing-in)
+- [Passwords](#passwords)
 - [Sessions](#sessions)
 - [Every app of the host gets the session](#every-app-of-the-host-gets-the-session)
 - [Access tokens](#access-tokens)
@@ -37,6 +38,39 @@ address need [`CLIENT_IP_HEADER`](./deploy.md#the-reverse-proxy). idgate reads t
 that one header, or from the connection, and from nothing else that a visitor could send.
 
 Whoever can read somebody's mail can sign in as them. That is so for every sign-in by mail.
+
+## Passwords
+
+Nobody has a password unless [`passwords`](./configuration.md#the-passwords) is on. A password is
+another way to sign in, beside the code or in its place. It is never a second factor: where both
+are on, either one alone lets a person in.
+
+- **Only the operator sets one.** There is no page to choose, change or reset a password, so there
+  is none to attack, and no mail that takes an account over.
+- **idgate keeps a hash, never the password**: scrypt with a salt of its own for each, which takes
+  32 MiB and some tenths of a second for one try. Whoever has the hashes pays that for every guess
+  at every person.
+- **It never says who has a password.** The page looks the same for every address. A wrong password,
+  a person without one and an address that is nobody's get the same answer, after the same hash and
+  in the same time. Only the access log tells them apart.
+- **The tries are limited**: 5 an hour for each email address, right or wrong, and 30 an hour for
+  each client address. A try is counted before the password is looked at, and the comparison takes
+  the same time wherever the two differ.
+- **One password is checked at a time.** A check is heavy on purpose. Sixteen may wait for their
+  turn, and what comes on top of them gets a `503`. So a flood of guesses slows down signing in with
+  a password, and nothing else: the apps go on asking who is calling.
+- A password is never logged: not by the program, not in the access log, and not in a warning about
+  a row of the file.
+
+A password that the command makes has 79 random bits, and is found neither by trying it on the page
+nor from its hash. One that a person chose is as good as the choice. Five tries an hour are 120 a
+day, which is enough for a password that many people have. And whoever gets `passwords.csv` can try
+words against it far faster. So hand out the ones that the command makes, where you can.
+
+Somebody who knows a person's address can use up that person's five tries, hour after hour, and so
+keep them from signing in with a password. With mail, the person still gets in with a code. That is
+the price of a limit for each address, and without it a password could be guessed at from many
+client addresses at once.
 
 ## Sessions
 
@@ -163,6 +197,9 @@ takes that for "nobody".
 - **`agents.csv` must not be readable by a visitor.** A random token cannot be found from its hash, but the
   file says which agents there are and what they may do. And a token of your own that is short, or a word,
   can be found by trying.
+- **`passwords.csv` is for the operator alone.** Its hashes are slow to try, and a password that
+  somebody chose can still be found from one. When a copy gets out, treat every password in it
+  [as leaked](#a-password).
 - **Whoever can write `config/` can be anybody.** A row with their own address and somebody else's id is
   enough. Protect it as you protect the server.
 - `.env` has the `SESSION_SECRET` and the password of the mail server.
@@ -195,6 +232,15 @@ When the row comes back before that, with the same id, the copy works again. So 
 out that long, set a new `SESSION_SECRET`, and everybody signs in once more. Do not give the person another
 id: the apps know them by it.
 
+### A password
+
+Put the hash of a new password into the person's row of `passwords.csv`, or take the row out. The old
+one is refused from the next sign-in on. **A new hash ends no session**: whoever knew the old one may
+have signed in, and that session is one [as above](#a-session-cookie). The access log has every
+sign-in with its client address, and its `method` says which were by password.
+
+When the file got out, do that for everybody in it.
+
 ### Somebody's mailbox
 
 Take the row out until the person has the mailbox back. Whoever was in it may have signed in, and that
@@ -202,7 +248,9 @@ session is one [as above](#a-session-cookie). The access log has every sign-in w
 
 ## What idgate does not do
 
-- It has no second factor, no passwords and no passkeys.
+- It has no second factor and no passkeys. [A password](#passwords) is another way in, and not a
+  second one.
+- It has no page to choose, change or reset a password, and nobody signs up.
 - It cannot end one session, and does not know which sessions there are.
 - It does not record who asks an app for what, nor when an agent was last seen. The log of each app does.
 - Its limits are in the memory of one process, and a restart forgets them.

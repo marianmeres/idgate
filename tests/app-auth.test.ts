@@ -104,6 +104,7 @@ for (const publicUrl of ["https://example.com", "https://example.com/id"]) {
 					languages: ["en", "sk"],
 					defaultLanguage: "en",
 					messages: { en: {}, sk: {} },
+					signInWith: ["code"],
 					otp: { codeLength: 6, resendCooldownSeconds: 0 },
 					supportEmail: null,
 					mainSiteUrl: null,
@@ -773,6 +774,7 @@ describe("the access log", () => {
 	async function useEverything(t: TestIdgate): Promise<Omit<AccessRecord, "time">[]> {
 		const ip = TEST_IP;
 		const { id, email } = JANA;
+		const method = "code";
 		const jar = createCookieJar();
 		await t.post("/api/otp/request", { email: STRANGER });
 		const code = await requestCode(t, jar, email);
@@ -785,8 +787,8 @@ describe("the access log", () => {
 			{ event: "otp_requested", email: STRANGER, ip, known: false },
 			{ event: "otp_requested", email, ip, known: true },
 			// As it was typed.
-			{ event: "login_failed", email: ` ${email}`, ip, reason: "mismatch" },
-			{ event: "login_ok", email, ip, id },
+			{ event: "login_failed", email: ` ${email}`, ip, method, reason: "mismatch" },
+			{ event: "login_ok", email, ip, id, method },
 			{ event: "logout", email, ip, id },
 		];
 	}
@@ -830,6 +832,7 @@ describe("the access log", () => {
 					event: "login_failed",
 					email: "x".repeat(254),
 					ip: "203.0.113.77",
+					method: "code",
 					reason: "no_code",
 				},
 			]);

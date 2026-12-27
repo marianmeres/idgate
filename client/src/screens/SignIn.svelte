@@ -1,12 +1,14 @@
 <!--
-	Signing in: first the address, then the code that was sent to it. When the last attempt at a
-	code was wrong, the only thing left is to ask for a new one.
+	Signing in, with what the deployment offers. With a code: first the address, then the code
+	that was sent to it. When the last attempt at a code was wrong, the only thing left is to
+	ask for a new one. With a password: the address and the password, on one step. Where both
+	are offered, the first step has a way from the one to the other.
 
-	It says the same for an address that nobody has. The server answers both alike, so there is
-	nothing here that could tell them apart.
+	It says the same for an address that nobody has, and for one that has no password. The
+	server answers them alike, so there is nothing here that could tell them apart.
 
-	Where to go after the right code is not decided here: `verifyCode` sets `boot.identity`, and
-	the page shows something else.
+	Where to go after signing in is not decided here: `verifyCode` and `signInWithPassword` set
+	`boot.identity`, and the page shows something else.
 -->
 <script lang="ts">
 	import {
@@ -21,29 +23,41 @@
 	import type { TranslateFn } from "../../../src/i18n/core.ts";
 	import { errorText, httpStatus } from "../lib/errors.ts";
 	import { i18n, renamedT, t } from "../lib/i18n.svelte.ts";
-	import { requestCode, verifyCode } from "../lib/session.ts";
-	import type { BootPayload } from "../lib/types.ts";
+	import { requestCode, signInWithPassword, verifyCode } from "../lib/session.ts";
+	import type { BootPayload, SignInMethod } from "../lib/types.ts";
 
 	interface Props {
 		otp: BootPayload["otp"];
+		/** What a person may sign in with here. The first one is what the step starts with. */
+		signInWith: BootPayload["signInWith"];
 		/** Whether the person comes here from signing out, which the first step then says. */
 		signedOut: boolean;
 	}
 
-	const { otp, signedOut }: Props = $props();
+	const { otp, signInWith, signedOut }: Props = $props();
 
 	/** How long it says that a new code is on its way. */
 	const RESENT_MS = 3000;
 
 	let step: "address" | "code" | "spent" = $state("address");
 	/** The request that is on its way. There is never more than one. */
-	let busy: "request" | "verify" | null = $state(null);
+	let busy: "request" | "verify" | "password" | null = $state(null);
 	/** What went wrong last. A function, so that its text follows the language. */
 	let error: (() => string) | null = $state.raw(null);
 
 	let email = $state("");
 	let emailInput: HTMLInputElement | undefined = $state();
 	const description = $derived(t("login.description").trim());
+
+	/** What the person chose to sign in with, when there is a choice and they made one. */
+	let chosen: SignInMethod | null = $state(null);
+	const method: SignInMethod = $derived(
+		chosen !== null && signInWith.includes(chosen)
+			? chosen
+			: (signInWith[0] ?? "code"),
+	);
+	let password = $state("");
+	let passwordInput: HTMLInputElement | undefined = $state();
 
 	/** The address the code was asked for. */
 	let sentTo = $state("");
@@ -98,12 +112,51 @@
 		}
 	}
 
+	/** Tries the password. When it is refused, it stays in its field, selected. */
+	async function tryPassword(address: string): Promise<void> {
+		if (busy) return;
+		busy = "password";
+		error = null;
+		try {
+			if (await signInWithPassword(address, password)) return;
+			error = () => t("password.wrong");
+		} catch (err) {
+			// A browser takes some addresses that the server does not.
+			error =
+				httpStatus(err) === 400
+					? () => t("login.email_invalid")
+					: () => errorText(err);
+		} finally {
+			busy = null;
+		}
+		await tick();
+		passwordInput?.focus();
+		passwordInput?.select();
+	}
+
 	async function submitAddress(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		const address = email.trim();
-		if (emailInput?.validity.valid) return askForCode(address);
-		error = () => t(address ? "login.email_invalid" : "login.email_required");
-		emailInput?.focus();
+		if (!emailInput?.validity.valid) {
+			error = () => t(address ? "login.email_invalid" : "login.email_required");
+			emailInput?.focus();
+		} else if (method === "code") {
+			await askForCode(address);
+		} else if (password === "") {
+			error = () => t("password.required");
+			passwordInput?.focus();
+		} else {
+			await tryPassword(address);
+		}
+	}
+
+	/** Goes over to the other way to sign in. The address stays. */
+	async function changeMethod(): Promise<void> {
+		chosen = method === "code" ? "password" : "code";
+		error = null;
+		password = "";
+		await tick();
+		(method === "password" && email.trim() ? passwordInput : emailInput)?.focus();
 	}
 
 	async function submitCode(code: string): Promise<void> {
@@ -192,7 +245,7 @@
 			bind:value={email}
 			type="email"
 			name="email"
-			autocomplete="email"
+			autocomplete={method === "password" ? "username" : "email"}
 			required
 			validate={false}
 			class="mb-0"
@@ -200,9 +253,52 @@
 			<!-- Not as a string, which the library would write as HTML. -->
 			{#snippet label()}{t("login.email_label")}{/snippet}
 		</FieldInput>
-		<Button intent="primary" type="submit" disabled={busy !== null} class="w-full">
-			{busy ? t("login.submitting") : t("login.submit")}
-		</Button>
+		{#if method === "password"}
+			<!-- As it is typed: a space at either end is a part of a password. -->
+			<FieldInput
+				bind:input={passwordInput}
+				bind:value={password}
+				type="password"
+				name="password"
+				autocomplete="current-password"
+				required
+				validate={false}
+				useTrim={false}
+				class="mb-0"
+			>
+				{#snippet label()}{t("password.label")}{/snippet}
+			</FieldInput>
+			<Button
+				intent="primary"
+				type="submit"
+				disabled={busy !== null}
+				class="w-full"
+			>
+				{busy ? t("password.submitting") : t("password.submit")}
+			</Button>
+		{:else}
+			<Button
+				intent="primary"
+				type="submit"
+				disabled={busy !== null}
+				class="w-full"
+			>
+				{busy ? t("login.submitting") : t("login.submit")}
+			</Button>
+		{/if}
+		{#if signInWith.length > 1}
+			<div class="flex justify-center text-sm">
+				<Button
+					variant="link"
+					size="sm"
+					type="button"
+					disabled={busy !== null}
+					onclick={changeMethod}
+				>
+					{method === "password" ? t("password.use_code") : t("password.use")}
+				</Button>
+			</div>
+		{/if}
 	</form>
 {:else if step === "code"}
 	<div class="flex flex-col gap-4">

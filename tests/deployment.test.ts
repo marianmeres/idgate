@@ -206,7 +206,7 @@ describe(".env.example", () => {
 		const { options, mail, listen } = resolveEnvOptions((name) => env[name]);
 		const { now, ...resolved } = resolveOptions({
 			...options,
-			mail: { transport: createMockTransport(), from: mail.from },
+			mail: mail && { transport: createMockTransport(), from: mail.from },
 			logger: createTestLogger(),
 		});
 		const smtp = resolveSmtpOptions((name) => env[name]);
@@ -227,6 +227,22 @@ describe(".env.example", () => {
 			empty.map(([name]) => name),
 			Object.keys(FILLED),
 		);
+	});
+
+	test("left as it is but for no mail and passwords, is an instance without mail", () => {
+		// The two of the mail server stay empty, as the file has them.
+		const env: Record<string, string> = {
+			...FILLED,
+			...FIXED,
+			SMTP_FROM: "",
+			SMTP_HOST: "",
+			MAIL_TRANSPORT: "none",
+			PASSWORDS: "true",
+		};
+		const { options, mail } = resolveEnvOptions((name) => env[name]);
+		assert.equal(mail, null);
+		const o = resolveOptions({ ...options, mail, logger: createTestLogger() });
+		assert.equal(o.passwords, true);
 	});
 
 	test("a line that is commented out shows the default, or an example that works", () => {

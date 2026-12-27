@@ -3,7 +3,7 @@
  *
  * Nothing here touches the environment: it is asked through the getter it is handed, of the
  * shape that send-email's `resolveSmtpOptions` takes, so the caller has one getter for both.
- * It makes no mail transport either, only says which one is wanted.
+ * It makes no mail transport either, only says which one is wanted, if any.
  *
  * @module
  */
@@ -19,12 +19,15 @@ export type MailTransportKind = "smtp" | "mock" | "log";
 export interface EnvOptions {
 	/** All but `mail`: the caller makes its transport, of the kind that `mail.kind` names. */
 	options: Omit<IdgateOptions, "mail">;
-	mail: { kind: MailTransportKind; from: string };
+	/** `null` with `MAIL_TRANSPORT=none`: there is no mail, and `options.passwords` is on. */
+	mail: { kind: MailTransportKind; from: string } | null;
 	/** The address and the port the server listens on. */
 	listen: { host: string; port: number };
 }
 
-const REQUIRED = ["PUBLIC_URL", "SESSION_SECRET", "CONFIG_DIR", "SMTP_FROM"] as const;
+const ALWAYS_REQUIRED = ["PUBLIC_URL", "SESSION_SECRET", "CONFIG_DIR"] as const;
+/** The last one is needed for mail, so not with `MAIL_TRANSPORT=none`. */
+const REQUIRED = [...ALWAYS_REQUIRED, "SMTP_FROM"] as const;
 
 /**
  * The name of every variable that {@link resolveEnvOptions} asks for, required ones first.
@@ -33,6 +36,7 @@ const REQUIRED = ["PUBLIC_URL", "SESSION_SECRET", "CONFIG_DIR", "SMTP_FROM"] as 
  */
 export const ENV_VARIABLES = [
 	...REQUIRED,
+	"PASSWORDS",
 	"LOG_DIR",
 	"LANGUAGES",
 	"DEFAULT_LANGUAGE",
@@ -50,6 +54,8 @@ export const ENV_VARIABLES = [
 	"LIMIT_OTP_PER_EMAIL",
 	"LIMIT_OTP_PER_IP",
 	"LIMIT_VERIFY_PER_IP",
+	"LIMIT_PASSWORD_PER_EMAIL",
+	"LIMIT_PASSWORD_PER_IP",
 	"LOG_RETENTION_MONTHS",
 	"MAIL_TRANSPORT",
 	"HOST",
@@ -64,6 +70,8 @@ export const DEFAULT_HOST = "127.0.0.1";
 export const DEFAULT_PORT = 21490;
 
 const MAIL_KINDS: readonly MailTransportKind[] = ["smtp", "mock", "log"];
+/** What `MAIL_TRANSPORT` says for no mail at all. */
+const NO_MAIL = "none";
 const HOUR = 3600;
 
 /**
@@ -76,7 +84,8 @@ const HOUR = 3600;
  * | `PUBLIC_URL` | `publicUrl` | refused |
  * | `SESSION_SECRET` | `sessionSecret` | refused |
  * | `CONFIG_DIR` | `configDir` | refused |
- * | `SMTP_FROM` | `mail.from` | refused |
+ * | `SMTP_FROM` | `mail.from` | refused, but for `MAIL_TRANSPORT=none` |
+ * | `PASSWORDS` | `passwords`: `true` or `false` | `false` |
  * | `LOG_DIR` | `logDir` | no access log file |
  * | `LANGUAGES` | `languages`, between commas | `en,sk` |
  * | `DEFAULT_LANGUAGE` | `defaultLanguage` | the first language |
@@ -91,8 +100,9 @@ const HOUR = 3600;
  * | `CLIENT_IP_HEADER` | `clientIpHeader` | none |
  * | `OTP_TTL_MINUTES`, `OTP_MAX_ATTEMPTS` | `otp` | `10`, `5` |
  * | `LIMIT_OTP_PER_EMAIL`, `LIMIT_OTP_PER_IP`, `LIMIT_VERIFY_PER_IP` | `limits`, each per hour | `5`, `20`, `30` |
+ * | `LIMIT_PASSWORD_PER_EMAIL`, `LIMIT_PASSWORD_PER_IP` | `limits`, each per hour | `5`, `30` |
  * | `LOG_RETENTION_MONTHS` | `logRetentionMonths` | `12` |
- * | `MAIL_TRANSPORT` | `mail.kind`: `smtp`, `mock` or `log` | `smtp` |
+ * | `MAIL_TRANSPORT` | `mail.kind`: `smtp`, `mock` or `log`; `none` for no mail, which needs `PASSWORDS=true` | `smtp` |
  * | `HOST`, `PORT` | `listen` | `127.0.0.1`, `21490` |
  *
  * @throws {ConfigError} that names all the required variables without a value, or the one
@@ -101,7 +111,11 @@ const HOUR = 3600;
 export function resolveEnvOptions(env: EnvGetter): EnvOptions {
 	const get = (key: EnvVariable): string | undefined => env(key)?.trim() || undefined;
 
-	const missing = REQUIRED.filter((key) => get(key) === undefined);
+	const kindText = (get("MAIL_TRANSPORT") ?? "smtp").toLowerCase();
+	const hasMail = kindText !== NO_MAIL;
+	const missing = (hasMail ? REQUIRED : ALWAYS_REQUIRED).filter(
+		(key) => get(key) === undefined,
+	);
 	if (missing.length > 0) {
 		throw new ConfigError(
 			`Required environment variables are not set: ${missing.join(", ")}`,
@@ -138,6 +152,15 @@ export function resolveEnvOptions(env: EnvGetter): EnvOptions {
 		const max = integer(key, 1);
 		return max === undefined ? undefined : { max, perSeconds: HOUR };
 	};
+	const yesOrNo = (key: EnvVariable): boolean | undefined => {
+		const text = get(key);
+		if (text === undefined) return undefined;
+		const value = text.toLowerCase();
+		if (value !== "true" && value !== "false") {
+			throw refused(key, "must be true or false", text);
+		}
+		return value === "true";
+	};
 
 	const ttlMinutes = integer("OTP_TTL_MINUTES", 1);
 	const otp: Partial<OtpOptions> = withoutUnset({
@@ -148,6 +171,8 @@ export function resolveEnvOptions(env: EnvGetter): EnvOptions {
 		otpRequestPerEmail: perHour("LIMIT_OTP_PER_EMAIL"),
 		otpRequestPerIp: perHour("LIMIT_OTP_PER_IP"),
 		otpVerifyPerIp: perHour("LIMIT_VERIFY_PER_IP"),
+		passwordPerEmail: perHour("LIMIT_PASSWORD_PER_EMAIL"),
+		passwordPerIp: perHour("LIMIT_PASSWORD_PER_IP"),
 	});
 
 	const options: EnvOptions["options"] = {
@@ -155,6 +180,7 @@ export function resolveEnvOptions(env: EnvGetter): EnvOptions {
 		sessionSecret: required("SESSION_SECRET"),
 		configDir: required("CONFIG_DIR"),
 		...withoutUnset({
+			passwords: yesOrNo("PASSWORDS"),
 			logDir: get("LOG_DIR"),
 			languages: list("LANGUAGES"),
 			defaultLanguage: get("DEFAULT_LANGUAGE"),
@@ -173,19 +199,24 @@ export function resolveEnvOptions(env: EnvGetter): EnvOptions {
 		}),
 	};
 
-	const kindText = get("MAIL_TRANSPORT") ?? "smtp";
-	const kind = MAIL_KINDS.find((known) => known === kindText.toLowerCase());
-	if (kind === undefined) {
+	const kind = MAIL_KINDS.find((known) => known === kindText);
+	if (hasMail && kind === undefined) {
 		throw refused(
 			"MAIL_TRANSPORT",
-			`must be one of ${MAIL_KINDS.join(", ")}`,
+			`must be one of ${[...MAIL_KINDS, NO_MAIL].join(", ")}`,
 			kindText,
+		);
+	}
+	if (!hasMail && options.passwords !== true) {
+		throw new ConfigError(
+			`Environment variable MAIL_TRANSPORT is ${NO_MAIL}, which needs PASSWORDS=true: ` +
+				"nobody could sign in",
 		);
 	}
 
 	return {
 		options,
-		mail: { kind, from: required("SMTP_FROM") },
+		mail: kind === undefined ? null : { kind, from: required("SMTP_FROM") },
 		listen: {
 			host: get("HOST") ?? DEFAULT_HOST,
 			// 0 lets the operating system choose a free port

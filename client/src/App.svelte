@@ -71,7 +71,11 @@
 			{:else if boot.identity}
 				<SignedIn identity={boot.identity} redirect={boot.payload.redirect} />
 			{:else}
-				<SignIn otp={boot.payload.otp} signedOut={boot.signedOut} />
+				<SignIn
+					otp={boot.payload.otp}
+					signInWith={boot.payload.signInWith}
+					signedOut={boot.signedOut}
+				/>
 			{/if}
 		</main>
 		<Footer />

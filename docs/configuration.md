@@ -10,6 +10,7 @@ exists, the look and the texts.
 - [The people](#the-people)
 - [The agents](#the-agents)
 - [Access tokens](#access-tokens)
+- [The passwords](#the-passwords)
 - [Mail](#mail)
 - [Colours and fonts](#colours-and-fonts)
 - [Texts and languages](#texts-and-languages)
@@ -33,38 +34,41 @@ Docker Compose does, and so does Node when it is asked to: `node --env-file=.env
 
 ## Options
 
-| Option                             | Variable               | Default                             | What it is                                                                                                                                                      |
-| ---------------------------------- | ---------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `publicUrl`                        | `PUBLIC_URL`           | required                            | The address that people open, such as `https://example.com/id`. Its path is where idgate is mounted. `http:` works only on a loopback host                      |
-| `sessionSecret`                    | `SESSION_SECRET`       | required                            | Signs the sessions, at least 32 characters: `openssl rand -hex 32`. A new one signs everybody out                                                               |
-| `configDir`                        | `CONFIG_DIR`           | required                            | [The configuration directory](#the-configuration-directory)                                                                                                     |
-| `mail.transport`                   | `MAIL_TRANSPORT`       | required                            | What sends [the mail](#mail) with the code. The variable is `smtp` unless set                                                                                   |
-| `mail.from`                        | `SMTP_FROM`            | required                            | The sender of that mail                                                                                                                                         |
-| `identities`                       |                        | none: the two files                 | [An identity source of your own](#an-identity-source-of-your-own), in place of `people.csv` and `agents.csv`                                                    |
-| `logDir`                           | `LOG_DIR`              | none                                | The directory of [the access log](#the-access-log). Not `configDir`, and not inside it                                                                          |
-| `onAccess`                         |                        | none                                | A function that is handed every record of [the access log](#the-access-log)                                                                                     |
-| `languages`                        | `LANGUAGES`            | `en,sk`                             | [The languages](#texts-and-languages) offered: a list in code, separated by commas in the variable                                                              |
-| `defaultLanguage`                  | `DEFAULT_LANGUAGE`     | the first of `languages`            | For a visitor whose browser asks for none of them                                                                                                               |
-| `theme`                            | `THEME`                | `zinc`                              | [The colours](#colours-and-fonts) of the page, by the name of a theme                                                                                           |
-| `mainSiteUrl`                      | `MAIN_SITE_URL`        | none                                | The site this instance is a part of. The page links to it                                                                                                       |
-| `supportEmail`                     | `SUPPORT_EMAIL`        | none                                | Whom the page tells people to write to when they cannot sign in                                                                                                 |
-| `sessionDays`                      | `SESSION_DAYS`         | `30`                                | How many days a session lasts. One that is used is renewed, at most once a day                                                                                  |
-| `cookieName`                       | `COOKIE_NAME`          | made from `publicUrl`               | The name of the session cookie. The default is `idgate_` and eight characters, which no other instance on the host has                                          |
-| `cookiePath`                       | `COOKIE_PATH`          | `/`                                 | The path the session cookie is sent to: `/` for every app of the host, or a path that idgate is under. [An app with idgate inside](./embedding.md) sets it      |
-| `cookieDomain`                     | `COOKIE_DOMAIN`        | none                                | A parent domain of the public host, to share the session with [apps on its subdomains](./deploy.md#apps-on-other-hosts-of-the-site)                             |
-| `allowedOrigins`                   | `ALLOWED_ORIGINS`      | none                                | The origins of [the site's apps on other hosts](./deploy.md#apps-on-other-hosts-of-the-site), such as `https://app.example.com`. A list, or separated by commas |
-| `clientIpHeader`                   | `CLIENT_IP_HEADER`     | none                                | The one header in which [the reverse proxy](./deploy.md#the-reverse-proxy) puts the visitor's address. Without it, the address of the connection is used        |
-| `otp.codeLength`                   |                        | `6`                                 | How many digits a code has                                                                                                                                      |
-| `otp.ttlSeconds`                   | `OTP_TTL_MINUTES`      | `600`                               | How long a code can be used. The variable is in minutes                                                                                                         |
-| `otp.maxAttempts`                  | `OTP_MAX_ATTEMPTS`     | `5`                                 | How many wrong guesses use a code up                                                                                                                            |
-| `limits.otpRequestPerEmail`        | `LIMIT_OTP_PER_EMAIL`  | `{ max: 5, perSeconds: 3600 }`      | How often a code may be asked for, for one email address. This variable and the next two are a number per hour                                                  |
-| `limits.otpRequestPerIp`           | `LIMIT_OTP_PER_IP`     | `{ max: 20, perSeconds: 3600 }`     | How often a code may be asked for from one client address                                                                                                       |
-| `limits.otpVerifyPerIp`            | `LIMIT_VERIFY_PER_IP`  | `{ max: 30, perSeconds: 3600 }`     | How often a code may be tried from one client address                                                                                                           |
-| `limits.otpRequestCooldownSeconds` |                        | `30`                                | How many seconds pass before a second code may be asked for, for one email address. `0` turns the wait off                                                      |
-| `logRetentionMonths`               | `LOG_RETENTION_MONTHS` | `12`                                | How many months the files of the access log are kept. `0` keeps them all                                                                                        |
-| `clientDir`                        |                        | the page in the package             | The directory of another build of the page, as a path or a `file:` URL                                                                                          |
-| `logger`                           |                        | a logger that writes to the console | An object with `debug`, `log`, `warn` and `error`. `console` works                                                                                              |
-| `now`                              |                        | the clock                           | A function that gives the time in milliseconds. For tests                                                                                                       |
+| Option                             | Variable                   | Default                             | What it is                                                                                                                                                      |
+| ---------------------------------- | -------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `publicUrl`                        | `PUBLIC_URL`               | required                            | The address that people open, such as `https://example.com/id`. Its path is where idgate is mounted. `http:` works only on a loopback host                      |
+| `sessionSecret`                    | `SESSION_SECRET`           | required                            | Signs the sessions, at least 32 characters: `openssl rand -hex 32`. A new one signs everybody out                                                               |
+| `configDir`                        | `CONFIG_DIR`               | required                            | [The configuration directory](#the-configuration-directory)                                                                                                     |
+| `mail.transport`                   | `MAIL_TRANSPORT`           | required without `passwords`        | What sends [the mail](#mail) with the code. The variable is `smtp` unless set, and `none` for an instance without mail                                          |
+| `mail.from`                        | `SMTP_FROM`                | required with a transport           | The sender of that mail                                                                                                                                         |
+| `passwords`                        | `PASSWORDS`                | `false`                             | Whether people sign in with [a password](#the-passwords) as well. The variable is `true` or `false`                                                             |
+| `identities`                       |                            | none: the files                     | [An identity source of your own](#an-identity-source-of-your-own), in place of `people.csv`, `agents.csv` and `passwords.csv`                                   |
+| `logDir`                           | `LOG_DIR`                  | none                                | The directory of [the access log](#the-access-log). Not `configDir`, and not inside it                                                                          |
+| `onAccess`                         |                            | none                                | A function that is handed every record of [the access log](#the-access-log)                                                                                     |
+| `languages`                        | `LANGUAGES`                | `en,sk`                             | [The languages](#texts-and-languages) offered: a list in code, separated by commas in the variable                                                              |
+| `defaultLanguage`                  | `DEFAULT_LANGUAGE`         | the first of `languages`            | For a visitor whose browser asks for none of them                                                                                                               |
+| `theme`                            | `THEME`                    | `zinc`                              | [The colours](#colours-and-fonts) of the page, by the name of a theme                                                                                           |
+| `mainSiteUrl`                      | `MAIN_SITE_URL`            | none                                | The site this instance is a part of. The page links to it                                                                                                       |
+| `supportEmail`                     | `SUPPORT_EMAIL`            | none                                | Whom the page tells people to write to when they cannot sign in                                                                                                 |
+| `sessionDays`                      | `SESSION_DAYS`             | `30`                                | How many days a session lasts. One that is used is renewed, at most once a day                                                                                  |
+| `cookieName`                       | `COOKIE_NAME`              | made from `publicUrl`               | The name of the session cookie. The default is `idgate_` and eight characters, which no other instance on the host has                                          |
+| `cookiePath`                       | `COOKIE_PATH`              | `/`                                 | The path the session cookie is sent to: `/` for every app of the host, or a path that idgate is under. [An app with idgate inside](./embedding.md) sets it      |
+| `cookieDomain`                     | `COOKIE_DOMAIN`            | none                                | A parent domain of the public host, to share the session with [apps on its subdomains](./deploy.md#apps-on-other-hosts-of-the-site)                             |
+| `allowedOrigins`                   | `ALLOWED_ORIGINS`          | none                                | The origins of [the site's apps on other hosts](./deploy.md#apps-on-other-hosts-of-the-site), such as `https://app.example.com`. A list, or separated by commas |
+| `clientIpHeader`                   | `CLIENT_IP_HEADER`         | none                                | The one header in which [the reverse proxy](./deploy.md#the-reverse-proxy) puts the visitor's address. Without it, the address of the connection is used        |
+| `otp.codeLength`                   |                            | `6`                                 | How many digits a code has                                                                                                                                      |
+| `otp.ttlSeconds`                   | `OTP_TTL_MINUTES`          | `600`                               | How long a code can be used. The variable is in minutes                                                                                                         |
+| `otp.maxAttempts`                  | `OTP_MAX_ATTEMPTS`         | `5`                                 | How many wrong guesses use a code up                                                                                                                            |
+| `limits.otpRequestPerEmail`        | `LIMIT_OTP_PER_EMAIL`      | `{ max: 5, perSeconds: 3600 }`      | How often a code may be asked for, for one email address. This variable and the next four are a number per hour                                                 |
+| `limits.otpRequestPerIp`           | `LIMIT_OTP_PER_IP`         | `{ max: 20, perSeconds: 3600 }`     | How often a code may be asked for from one client address                                                                                                       |
+| `limits.otpVerifyPerIp`            | `LIMIT_VERIFY_PER_IP`      | `{ max: 30, perSeconds: 3600 }`     | How often a code may be tried from one client address                                                                                                           |
+| `limits.passwordPerEmail`          | `LIMIT_PASSWORD_PER_EMAIL` | `{ max: 5, perSeconds: 3600 }`      | How often a password may be tried for one email address, right or wrong                                                                                         |
+| `limits.passwordPerIp`             | `LIMIT_PASSWORD_PER_IP`    | `{ max: 30, perSeconds: 3600 }`     | How often a password may be tried from one client address                                                                                                       |
+| `limits.otpRequestCooldownSeconds` |                            | `30`                                | How many seconds pass before a second code may be asked for, for one email address. `0` turns the wait off                                                      |
+| `logRetentionMonths`               | `LOG_RETENTION_MONTHS`     | `12`                                | How many months the files of the access log are kept. `0` keeps them all                                                                                        |
+| `clientDir`                        |                            | the page in the package             | The directory of another build of the page, as a path or a `file:` URL                                                                                          |
+| `logger`                           |                            | a logger that writes to the console | An object with `debug`, `log`, `warn` and `error`. `console` works                                                                                              |
+| `now`                              |                            | the clock                           | A function that gives the time in milliseconds. For tests                                                                                                       |
 
 The path of `publicUrl` is made of plain characters, as `/id` and `/docs/id` are. One with `[`, `]`,
 `:`, `*` or `;` in it is refused, and so is one with a `%` or with what an address writes with one,
@@ -78,7 +82,8 @@ When you change `cookiePath` or `cookieDomain` of an instance that is in use, gi
 taking and could not remove. With a new name everybody signs in once more.
 
 A limit is a bucket that fills up again: with 5 an hour, five codes may be asked for at once, and
-the next one twelve minutes later. An address that is nobody's is counted as well.
+the next one twelve minutes later. An address that is nobody's is counted as well, and so is a
+password that was right.
 
 ## The other environment variables
 
@@ -120,6 +125,7 @@ a comment each.
 config/
 ├── people.csv          the people
 ├── agents.csv          the agents, when there are any
+├── passwords.csv       the passwords, when people sign in with one
 ├── theme.css           your own colours and fonts, optional
 ├── lang/<code>.json    your own texts, optional
 └── public/             logo.svg, logo-dark.svg, favicon.svg and fonts, optional
@@ -150,7 +156,7 @@ The first row names the columns, in any order:
 | Column   | Also called      | Needed | What it holds                                                                                                                              |
 | -------- | ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`     |                  | yes    | 1 to 64 characters of `A-Z a-z 0-9 . _ -`. **It never changes**, and is never given to somebody else                                       |
-| `email`  | `e-mail`, `mail` | yes    | The address that the code goes to. It may change                                                                                           |
+| `email`  | `e-mail`, `mail` | yes    | The address that the person signs in with, and that the code goes to. It may change                                                        |
 | `name`   | `meno`           | no     | For display. Without one, it is the part of the address before the `@`                                                                     |
 | `groups` | `skupiny`        | no     | Names between spaces, commas or semicolons. A name is up to 64 characters of `a-z 0-9 _ -`, and what a group may do is decided by each app |
 
@@ -232,22 +238,97 @@ well, when it is up to 512 visible ASCII characters without a space. Make sure t
 it: there is no limit on wrong tokens. [What a token is worth](./security.md#access-tokens) is in the
 security notes.
 
+## The passwords
+
+Unless you turn them on, nobody has a password: a person signs in with a code that is sent to their
+address. With `passwords` on, a person can sign in with the address and a password as well. That is
+for a deployment of a handful of people, where a mail server would be more work than the sign-in
+is worth. Where there is mail, the code is the better way: nobody has to keep a secret, and nobody
+can choose a weak one.
+
+`passwords.csv` has a row for each person who has a password. It is read as the people file is:
+
+```csv
+id;password_hash
+m-7k3q9x2a;scrypt:ln=15:r=8:p=3:…
+```
+
+| Column          | Also called             | Needed | What it holds                                                                |
+| --------------- | ----------------------- | ------ | ---------------------------------------------------------------------------- |
+| `id`            |                         | yes    | The id of a person in `people.csv`                                           |
+| `password_hash` | `password-hash`, `hash` | yes    | The hash of the password, as the command below prints it. Never the password |
+
+A row is skipped when its id or its hash is not valid, when an earlier row has the same id, or when
+its id is not a person's. The hash in the example above is cut short, so it would be skipped too. A
+warning never repeats what a cell holds, because it could be a password that somebody put there by
+mistake. A person without a row cannot sign in with a password, and without the file nobody can.
+
+The file is apart from `people.csv`, so that the list of people can stay the export of a
+spreadsheet that is passed around, while the hashes stay with the operator.
+
+**Make one.** The command prints a new password and its hash, and stores nothing:
+
+```sh
+# with Docker Compose, in the directory of the deployment
+docker compose exec app node dist/cli/new-password.js
+
+# as an npm package
+node node_modules/@marianmeres/idgate/dist/cli/new-password.js
+```
+
+```
+password: k7mq-x2vd-…
+password_hash: scrypt:ln=15:r=8:p=3:…
+```
+
+The password is four groups of four letters and digits. It goes to the person, over a way that is
+safe for one, and is not kept anywhere else. The hash goes into a row of `passwords.csv`, with the
+person's id.
+
+**One that somebody chose.** With `--stdin` the command makes no password. It reads one line from
+its input, of at least 12 characters, and prints the hash. So a person can run it and hand over the
+hash alone:
+
+```sh
+node node_modules/@marianmeres/idgate/dist/cli/new-password.js --stdin
+```
+
+At a keyboard the password shows while it is typed. It is never an argument of the command, where
+the shell would keep it.
+
+**Change it, or take it back.** Put a new hash into the row, or take the row out. That counts at
+the next sign-in. There is no page for it: nobody sets or resets a password but the operator. A
+session that has begun [goes on](./security.md#a-password).
+
+**Without mail.** `PASSWORDS=true` with `MAIL_TRANSPORT=none` is an instance that sends no mail. Its
+page asks for the address and the password, and none of the `SMTP_…` variables is needed. In code,
+that is `passwords: true` and no `mail`. With neither of the two nobody could sign in, so the start
+is refused.
+
+With both, the page starts with the code and has a link to the password. What the page offers
+never depends on the address that was typed, or it would tell who has a password.
+
+In code, `newPassword()` and `hashPassword(password)` do what the command does.
+[What a password is worth](./security.md#passwords) is in the security notes.
+
 ## Mail
 
 idgate sends one mail, the one with the code. `MAIL_TRANSPORT` says how:
 
-| Value  | What happens                                                                         |
-| ------ | ------------------------------------------------------------------------------------ |
-| `smtp` | It goes out through the server that the `SMTP_…` variables name. This is the default |
-| `log`  | It is printed in the log of the program, code included. For development only         |
-| `mock` | It is kept in memory and nobody sees it. For tests                                   |
+| Value  | What happens                                                                                |
+| ------ | ------------------------------------------------------------------------------------------- |
+| `smtp` | It goes out through the server that the `SMTP_…` variables name. This is the default        |
+| `log`  | It is printed in the log of the program, code included. For development only                |
+| `mock` | It is kept in memory and nobody sees it. For tests                                          |
+| `none` | There is no mail, and nobody signs in with a code. It needs [the passwords](#the-passwords) |
 
 With `smtp` the program tries the mail server when it starts, and says in its log whether that
 worked. It goes on either way, because a mail server may be away only for a while. A mail that could
 not be sent is in the log. The person is not told, because the page says the same to everybody.
 
 In code, `mail.transport` is an object with a method `send`, as
-[`@marianmeres/send-email`](https://www.npmjs.com/package/@marianmeres/send-email) makes them:
+[`@marianmeres/send-email`](https://www.npmjs.com/package/@marianmeres/send-email) makes them. An
+instance without `mail` sends none:
 
 ```js
 import { createIdgate } from "@marianmeres/idgate";
@@ -364,16 +445,20 @@ Without a logo the page shows `app.title`.
 
 idgate can record who signed in. There is one record for each of these:
 
-| Event           | When                                  | What it holds besides `time`, `event`, `email` and `ip` |
-| --------------- | ------------------------------------- | ------------------------------------------------------- |
-| `otp_requested` | A code was asked for                  | `known`: whether the address is a person's              |
-| `login_ok`      | A code was right, and a session began | `id`                                                    |
-| `login_failed`  | A code was not right                  | `reason`                                                |
-| `logout`        | Somebody who was signed in signed out | `id`                                                    |
+| Event           | When                                                | What it holds besides `time`, `event`, `email` and `ip` |
+| --------------- | --------------------------------------------------- | ------------------------------------------------------- |
+| `otp_requested` | A code was asked for                                | `known`: whether the address is a person's              |
+| `login_ok`      | A code or a password was right, and a session began | `id`, and `method`: `code` or `password`                |
+| `login_failed`  | A code or a password was not right                  | `method` and `reason`                                   |
+| `logout`        | Somebody who was signed in signed out               | `id`                                                    |
 
-The `reason` is `mismatch` for a wrong code, `no_code` when this browser has asked for none for this
-address, `expired`, `exhausted` when its attempts were used up, or `unknown` when the code was right and
-the address is nobody's, such as that of a person who was taken out in the meantime.
+For a code, the `reason` is `mismatch` for a wrong one, `no_code` when this browser has asked for none
+for this address, `expired`, `exhausted` when its attempts were used up, or `unknown` when the code was
+right and the address is nobody's, such as that of a person who was taken out in the meantime.
+
+For a password, it is `mismatch` for a wrong one, `no_password` when the person has none, or
+`unknown` when the address is nobody's. The page tells none of the three apart. The log does, and
+it never holds a password.
 
 **`logDir`** gets a file for each month, `access-YYYY-MM.jsonl`, with a JSON object on each line:
 
@@ -383,7 +468,8 @@ the address is nobody's, such as that of a person who was taken out in the meant
 	"event": "login_ok",
 	"email": "jana@example.com",
 	"ip": "198.51.100.10",
-	"id": "m-7k3q9x2a"
+	"id": "m-7k3q9x2a",
+	"method": "code"
 }
 ```
 
@@ -408,8 +494,8 @@ holds the addresses of people, so think of it when somebody asks to be forgotten
 
 ## An identity source of your own
 
-`identities` takes the place of the two files, for people who are in a database already. A source has
-three functions:
+`identities` takes the place of the files, for people who are in a database already. A source has two
+functions, and two more that it may have:
 
 ```js
 import { createIdgate, normalizeEmail } from "@marianmeres/idgate";
@@ -430,6 +516,11 @@ const identities = {
 		const { id, name } = bot;
 		return { id, kind: "agent", email: null, name, groups: ["bots"] };
 	},
+	// Needed where `passwords` is on. The hash is one that `hashPassword` made
+	async passwordHashByEmail(email) {
+		const member = await members.findByEmail(email);
+		return member?.passwordHash ?? null;
+	},
 };
 
 function toPerson(member) {
@@ -449,8 +540,13 @@ const idgate = createIdgate({ ...settings, identities });
 - An answer of the wrong kind is nobody. `byEmail` and `byId` have to give a person, with exactly
   the address or the id that was asked for, and `byTokenHash` an agent, whose `email` is `null`.
 - A source is never given a token, only its hash. Without `byTokenHash` there are no agents.
+- A source is never given a password either. With [`passwords`](#the-passwords) on,
+  `passwordHashByEmail` gives the hash of the person with that address, and idgate does the
+  comparing. `null` is for an address that is nobody's and for a person without a password. Do the
+  same work for both, or the time it takes tells them apart. An instance with `passwords` on
+  refuses a source without this function.
 
-`createFileIdentities({ configDir })` is the source over the two files, for one that adds something to
+`createFileIdentities({ configDir })` is the source over the files, for one that adds something to
 it: the people from the file, and the agents from a table.
 
 ```js

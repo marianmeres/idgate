@@ -34,7 +34,7 @@ const SAFE_CROSS_ORIGIN_METHODS: ReadonlySet<string> = new Set([
 	"OPTIONS",
 ]);
 
-/** The limits of the code routes. Each keeps a count of its own, in memory. */
+/** The limits of the routes that sign in. Each keeps a count of its own, in memory. */
 export interface Limiters {
 	/** Codes asked for, per client address: `limits.otpRequestPerIp`. */
 	otpRequestIp: DeminoHandler;
@@ -44,6 +44,10 @@ export interface Limiters {
 	otpRequestEmail: DeminoHandler;
 	/** Codes tried, per client address: `limits.otpVerifyPerIp`. */
 	otpVerifyIp: DeminoHandler;
+	/** Passwords tried, per client address: `limits.passwordPerIp`. */
+	passwordIp: DeminoHandler;
+	/** Passwords tried, per e-mail address: `limits.passwordPerEmail`. */
+	passwordEmail: DeminoHandler;
 }
 
 /**
@@ -117,13 +121,14 @@ export function jsonBody(maxBytes: number = DEFAULT_JSON_BODY_MAX_BYTES): Demino
  * The limits as `o.limits` sets them. Over one, the answer is 429 with `Retry-After`.
  *
  * A limit of 5 an hour is a bucket of 5 that fills up again at 5 an hour: the five may come
- * at once, and the next one is free 12 minutes later. The two that count per e-mail address
+ * at once, and the next one is free 12 minutes later. Those that count per e-mail address
  * take it from the body, so {@link jsonBody} goes before them.
  */
 export function createLimiters(o: ResolvedOptions): Limiters {
 	const byIp: KeyOf = (req, ctx) => clientIp(req, ctx, o);
 	const byEmail: KeyOf = (_req, ctx) => bodyEmail(ctx) ?? NO_EMAIL_KEY;
 	const { otpRequestPerIp, otpRequestPerEmail, otpVerifyPerIp } = o.limits;
+	const { passwordPerIp, passwordPerEmail } = o.limits;
 	const cooldown = o.limits.otpRequestCooldownSeconds;
 	return {
 		otpRequestIp: limiter(otpRequestPerIp, byIp),
@@ -131,6 +136,8 @@ export function createLimiters(o: ResolvedOptions): Limiters {
 			cooldown > 0 ? limiter({ max: 1, perSeconds: cooldown }, byEmail) : () => {},
 		otpRequestEmail: limiter(otpRequestPerEmail, byEmail),
 		otpVerifyIp: limiter(otpVerifyPerIp, byIp),
+		passwordIp: limiter(passwordPerIp, byIp),
+		passwordEmail: limiter(passwordPerEmail, byEmail),
 	};
 }
 

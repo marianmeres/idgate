@@ -2,9 +2,10 @@
  * The English texts, which also stand in for whatever another language lacks.
  *
  * The first part of a key says where its text is shown: `app.*` everywhere, `login.*` and
- * `otp.*` on the two steps of signing in, `signed_in.*` once that is done, `common.*` and
- * `error.*` on any screen, `mail.*` in the mail. A text with a count is one key per plural
- * form (`_one`, `_other`). `sk.ts` has the same keys, and a test holds the two together.
+ * `otp.*` on the two steps of signing in with a code, `password.*` where a password signs in,
+ * `signed_in.*` once that is done, `common.*` and `error.*` on any screen, `mail.*` in the
+ * mail. A text with a count is one key per plural form (`_one`, `_other`). `sk.ts` has the
+ * same keys, and a test holds the two together.
  *
  * The page is built from this same file, so nothing here may import a Node module.
  *
@@ -57,6 +58,18 @@ export const en: Messages = {
 	"otp.resend_wait_other": "You can ask for a new code in {count} seconds.",
 	"otp.resent": "A new code is on its way.",
 	"otp.change_email": "Use a different address",
+
+	// Signing in with a password, where the deployment has them: on the address step, under
+	// the address. `password.wrong` never says which of the two is wrong, so that it does not
+	// tell who may sign in.
+	"password.label": "Password",
+	"password.required": "Enter your password.",
+	"password.submit": "Sign in",
+	"password.submitting": "Signing in…",
+	"password.wrong": "The address or the password is not right.",
+	// The way from the one to the other, where the deployment has both.
+	"password.use": "Sign in with a password",
+	"password.use_code": "Sign in with a code by email",
 
 	// Who is signed in, and where to go from here.
 	"signed_in.heading": "You are signed in",

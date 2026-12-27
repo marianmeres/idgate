@@ -48,6 +48,14 @@ export const sk: Messages = {
 	"otp.resent": "Nový kód je na ceste.",
 	"otp.change_email": "Použiť inú adresu",
 
+	"password.label": "Heslo",
+	"password.required": "Zadajte heslo.",
+	"password.submit": "Prihlásiť sa",
+	"password.submitting": "Prihlasuje sa…",
+	"password.wrong": "Adresa alebo heslo nie je správne.",
+	"password.use": "Prihlásiť sa heslom",
+	"password.use_code": "Prihlásiť sa kódom z e-mailu",
+
 	"signed_in.heading": "Prihlásenie je aktívne",
 	"signed_in.as": "Prihlásený účet: {name} ({email}).",
 	"signed_in.continue": "Pokračovať",

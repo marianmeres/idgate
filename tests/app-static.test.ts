@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { AGENTS_FILE } from "../src/agents-file.ts";
 import { ConfigError } from "../src/options.ts";
+import { PASSWORDS_FILE } from "../src/passwords-file.ts";
 import { PEOPLE_FILE } from "../src/people-file.ts";
 import { newToken } from "../src/tokens.ts";
 import type { TestIdgate, TestIdgateInput } from "./helpers.ts";
@@ -135,7 +136,13 @@ for (const publicUrl of ["https://example.com", "https://example.com/id"]) {
 					await t.writeConfig("public/.hidden.svg", LOGO);
 					await t.writeConfig("public/fonts/a.woff2", "a font");
 					await t.writeConfig("lang/en.json", '{"app.title":"Club"}');
-					const names = [PEOPLE_FILE, AGENTS_FILE, "lang/en.json"];
+					await t.writeConfig(PASSWORDS_FILE, "id;password_hash\n");
+					const names = [
+						PEOPLE_FILE,
+						AGENTS_FILE,
+						PASSWORDS_FILE,
+						"lang/en.json",
+					];
 					const paths = names.flatMap((name) => [
 						`/${name}`,
 						`/public/${name}`,

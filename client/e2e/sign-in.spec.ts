@@ -1,9 +1,9 @@
 // Signing in, as a person does it: the address is typed, the code is read in the mail, and typed
 // too. The limits and the wait between two codes are answered by the specs that need them.
 import type { Page } from "@playwright/test";
-import type { BootPayload } from "../src/lib/types.ts";
 import {
 	askForCode,
+	changeBoot,
 	codeBox,
 	codeOf,
 	editConfig,
@@ -40,17 +40,6 @@ async function expectCodeStep(page: Page, t = en): Promise<void> {
 
 /** A code that is not this one, and as long. */
 const wrong = (code: string): string => (code[0] === "1" ? "2" : "1") + code.slice(1);
-
-/** Answers `api/boot` as the server does, with `changes`. */
-async function changeBoot(page: Page, changes: Partial<BootPayload>): Promise<void> {
-	await page.route("**/api/boot*", async (route) => {
-		const response = await route.fetch();
-		await route.fulfill({
-			response,
-			json: { ...(await response.json()), ...changes },
-		});
-	});
-}
 
 /** Answers one of the code routes with a limit that is reached, for so many seconds. */
 async function limit(page: Page, path: string, seconds: number): Promise<void> {

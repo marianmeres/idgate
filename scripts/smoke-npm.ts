@@ -34,6 +34,7 @@ import { PAGE_CSP } from "../src/client-assets.ts";
 import * as sourceDemino from "../src/demino.ts";
 import * as sourceIndex from "../src/index.ts";
 import * as sourceKit from "../src/kit.ts";
+import { PASSWORDS_FILE } from "../src/passwords-file.ts";
 import { PEOPLE_FILE } from "../src/people-file.ts";
 import {
 	BOT,
@@ -75,6 +76,7 @@ const REQUIRED = [
 	"dist/main.js",
 	"dist/healthcheck.js",
 	"dist/cli/new-token.js",
+	"dist/cli/new-password.js",
 	"dist/client/index.html",
 ];
 
@@ -201,6 +203,22 @@ async function makeToken(project: string): Promise<{ token: string; hash: string
 	return { token, hash };
 }
 
+/** A password and its hash, from the command of the installed package. */
+async function makePassword(
+	project: string,
+): Promise<{ password: string; hash: string }> {
+	const command = join(project, "node_modules", NAME, "dist/cli/new-password.js");
+	const printed = await run(process.execPath, [command], {
+		cwd: project,
+		isSecret: true,
+	});
+	const [, password, hash] =
+		/^password: (\S+)\npassword_hash: (\S+)\n$/.exec(printed) ?? [];
+	// Without the output in the message: it holds a password.
+	assert.ok(password && hash, "new-password does not print a password and a hash");
+	return { password, hash };
+}
+
 async function get(url: string | URL): Promise<Response> {
 	const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 	const response = await fetch(url, { signal });
@@ -253,6 +271,23 @@ async function signIn(
 	return jar.header();
 }
 
+/** Signs a person in with a password, the way the page does. */
+async function signInWithPassword(
+	serverUrl: string,
+	email: string,
+	password: string,
+): Promise<void> {
+	const response = await fetch(`${serverUrl}/api/password/verify`, {
+		method: "POST",
+		headers: { origin: PUBLIC_ORIGIN, "content-type": "application/json" },
+		body: JSON.stringify({ email, password }),
+		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+	});
+	assert.equal(response.status, 200, "POST /api/password/verify");
+	assert.deepEqual(await response.json(), { ok: true, identity: JANA });
+	assert.ok(response.headers.getSetCookie().length > 0, "it sets no session cookie");
+}
+
 /** Uses the installed package over the configuration in `configDir`, which it writes. */
 async function use(project: string, configDir: string): Promise<void> {
 	const index = await importFrom(project, NAME, sourceIndex);
@@ -265,7 +300,12 @@ async function use(project: string, configDir: string): Promise<void> {
 	assert.equal(index.VERSION, version);
 
 	const { token, hash } = await makeToken(project);
+	const made = await makePassword(project);
 	await writeFile(join(configDir, PEOPLE_FILE), DEFAULT_PEOPLE);
+	await writeFile(
+		join(configDir, PASSWORDS_FILE),
+		`id;password_hash\n${JANA.id};${made.hash}\n`,
+	);
 	await writeFile(
 		join(configDir, AGENTS_FILE),
 		`id;name;groups;token_hash\n${BOT.id};${BOT.name};${BOT.groups.join(" ")};${hash}\n`,
@@ -277,6 +317,7 @@ async function use(project: string, configDir: string): Promise<void> {
 		sessionSecret: "a-secret-of-the-smoke-test-and-of-nothing-else",
 		configDir,
 		mail: { transport, from: "idgate@example.com" },
+		passwords: true,
 	};
 	const server = await index.startServer(options, { port: 0 });
 	// `startServer` keeps its instance to itself. This one has the same options, and so it
@@ -285,6 +326,7 @@ async function use(project: string, configDir: string): Promise<void> {
 	try {
 		await checkPage(server.url);
 		const cookie = await signIn(server.url, JANA.email, transport);
+		await signInWithPassword(server.url, JANA.email, made.password);
 		const authorization = `Bearer ${token}`;
 		const kits = {
 			"over HTTP": createIdentityKit({ url: server.url }),

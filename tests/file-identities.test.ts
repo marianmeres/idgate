@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,20 +9,28 @@ import { createFileIdentities } from "../src/file-identities.ts";
 import type { IdentitySource } from "../src/identity.ts";
 import type { Identity } from "../src/kit.ts";
 import type { IdgateLogger } from "../src/options.ts";
+import { PASSWORDS_FILE } from "../src/passwords-file.ts";
 import { PEOPLE_FILE } from "../src/people-file.ts";
 import { hashToken, newToken } from "../src/tokens.ts";
 
 let root: string;
 let count = 0;
 
-/** A source over the two files, what it logged, and a way to write either file again. */
-async function sourceOver(files: { people?: string; agents?: string }) {
+/** A source over the files, what it logged, and a way to write each file again. */
+async function sourceOver(files: {
+	people?: string;
+	agents?: string;
+	passwords?: string;
+}) {
 	const configDir = join(root, `config-${count++}`);
 	await mkdir(configDir, { recursive: true });
 	const writePeople = (csv: string) => writeFile(join(configDir, PEOPLE_FILE), csv);
 	const writeAgents = (csv: string) => writeFile(join(configDir, AGENTS_FILE), csv);
+	const writePasswords = (csv: string) =>
+		writeFile(join(configDir, PASSWORDS_FILE), csv);
 	if (files.people !== undefined) await writePeople(files.people);
 	if (files.agents !== undefined) await writeAgents(files.agents);
+	if (files.passwords !== undefined) await writePasswords(files.passwords);
 
 	const lines: string[] = [];
 	const keep = (...args: unknown[]) => {
@@ -29,7 +38,18 @@ async function sourceOver(files: { people?: string; agents?: string }) {
 	};
 	const logger: IdgateLogger = { debug: keep, log: keep, warn: keep, error: keep };
 	const source = createFileIdentities({ configDir, logger });
-	return { configDir, source, lines, writePeople, writeAgents };
+	return { configDir, source, lines, writePeople, writeAgents, writePasswords };
+}
+
+async function passwordHashByEmail(source: IdentitySource, email: string) {
+	assert.ok(source.passwordHashByEmail, "the source has no passwords");
+	return await source.passwordHashByEmail(email);
+}
+
+/** What has the form of a password hash. The source does not ask what it is a hash of. */
+function madeUpPasswordHash(): string {
+	const of = (bytes: number) => randomBytes(bytes).toString("base64url");
+	return `scrypt:ln=15:r=8:p=3:${of(16)}:${of(32)}`;
 }
 
 async function byTokenHash(source: IdentitySource, hash: string) {
@@ -162,6 +182,124 @@ describe("an agent with a person's id", () => {
 			await source.byId("nobody");
 		}
 		assert.equal(lines.length, 2, lines.join("\n"));
+	});
+});
+
+describe("the password of a person", () => {
+	const PASSWORD_HASH = madeUpPasswordHash();
+	const TWO_PEOPLE = `${PEOPLE}m-2,peter@example.com,Peter,\n`;
+	const PASSWORDS = `id,password_hash\nm-1,${PASSWORD_HASH}\n`;
+
+	test("is found by the address, through the person's id", async () => {
+		const { source, lines } = await sourceOver({
+			people: TWO_PEOPLE,
+			passwords: PASSWORDS,
+		});
+		assert.equal(
+			await passwordHashByEmail(source, "jana@example.com"),
+			PASSWORD_HASH,
+		);
+		// One who has none, one who is nobody, and what is no address at all.
+		for (const email of ["peter@example.com", "nobody@example.com", "m-1", ""]) {
+			assert.equal(await passwordHashByEmail(source, email), null, email);
+		}
+		assert.equal(await passwordHashByEmail(source, null as never), null);
+		assert.deepEqual(lines, []);
+	});
+
+	test("says nothing of who a person is: the lookups do not have it", async () => {
+		const { source } = await sourceOver({ people: PEOPLE, passwords: PASSWORDS });
+		for (const found of [
+			await source.byEmail("jana@example.com"),
+			await source.byId("m-1"),
+		]) {
+			assert.deepEqual(found, JANA);
+			assert.ok(!JSON.stringify(found).includes(PASSWORD_HASH));
+		}
+	});
+
+	test("without a passwords file nobody has one, and it is logged once", async () => {
+		const { source, lines } = await sourceOver({ people: PEOPLE });
+		for (let i = 0; i < 3; i++) {
+			assert.equal(await passwordHashByEmail(source, "jana@example.com"), null);
+		}
+		assert.equal(lines.length, 1, lines.join("\n"));
+		assert.match(lines[0] ?? "", /passwords\.csv does not exist; nobody can sign in/);
+	});
+
+	test("the file is not read by the lookups that need no password", async () => {
+		const { source, lines } = await sourceOver({ people: PEOPLE, agents: AGENTS });
+		await source.byEmail("jana@example.com");
+		await source.byId("m-1");
+		await byTokenHash(source, HASH);
+		assert.deepEqual(lines, [], "nothing misses a file that nobody asked for");
+	});
+
+	test("a hash for an id that is no person's is left out, in a warning without a cell", async () => {
+		const other = madeUpPasswordHash();
+		const { source, lines } = await sourceOver({
+			people: PEOPLE,
+			agents: AGENTS,
+			// An agent's id, and one that nobody has.
+			passwords: `${PASSWORDS}a-deploy,${other}\nm-gone,${other}\n`,
+		});
+		for (let i = 0; i < 3; i++) {
+			assert.equal(
+				await passwordHashByEmail(source, "jana@example.com"),
+				PASSWORD_HASH,
+			);
+		}
+		assert.equal(lines.length, 1, lines.join("\n"));
+		const [warning = ""] = lines;
+		assert.match(warning, /passwords\.csv: 2 row\(s\) with a problem: /);
+		for (const row of [3, 4]) {
+			const named = `${row} (skipped: the id is no person's in people.csv)`;
+			assert.ok(warning.includes(named), warning);
+		}
+		assert.doesNotMatch(warning, /a-deploy|m-gone/);
+		assert.ok(!warning.includes(other) && !warning.includes(PASSWORD_HASH), warning);
+	});
+
+	test("another problem of the passwords file does not make either look new", async () => {
+		const { source, lines } = await sourceOver({
+			people: PEOPLE,
+			passwords: `${PASSWORDS}m-gone,${madeUpPasswordHash()}\nm-bad,oops\n`,
+		});
+		for (let i = 0; i < 3; i++) {
+			await passwordHashByEmail(source, "jana@example.com");
+		}
+		assert.equal(lines.length, 2, lines.join("\n"));
+	});
+
+	test("a hash that is replaced or taken out counts on the next call", async () => {
+		const { source, lines, writePasswords, writePeople } = await sourceOver({
+			people: PEOPLE,
+			passwords: PASSWORDS,
+		});
+		const email = "jana@example.com";
+		assert.equal(await passwordHashByEmail(source, email), PASSWORD_HASH);
+		const next = madeUpPasswordHash();
+		await writePasswords(`id,password_hash\nm-1,${next}\n`);
+		assert.equal(await passwordHashByEmail(source, email), next);
+		await writePasswords("id,password_hash\n");
+		assert.equal(await passwordHashByEmail(source, email), null);
+		assert.deepEqual(lines, []);
+
+		// The hash stays, and the person goes: it is nobody's then.
+		await writePasswords(PASSWORDS);
+		await writePeople("id,email\nm-2,peter@example.com\n");
+		assert.equal(await passwordHashByEmail(source, email), null);
+		assert.equal(lines.length, 1);
+	});
+
+	test("a hash does not follow an address to another person", async () => {
+		const { source, writePeople } = await sourceOver({
+			people: PEOPLE,
+			passwords: PASSWORDS,
+		});
+		// The address is given to somebody else, who has another id.
+		await writePeople("id,email\nm-9,jana@example.com\n");
+		assert.equal(await passwordHashByEmail(source, "jana@example.com"), null);
 	});
 });
 

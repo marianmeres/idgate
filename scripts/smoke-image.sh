@@ -209,6 +209,7 @@ sed -e "s/^APP_IMAGE=.*/APP_IMAGE=idgate/" \
 	-e "s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=$name/" \
 	-e "s/^IDENTITY_NETWORK=.*/IDENTITY_NETWORK=$name/" \
 	-e "s/^# MAIL_TRANSPORT=.*/MAIL_TRANSPORT=log/" \
+	-e "s/^# PASSWORDS=.*/PASSWORDS=true/" \
 	"$work/filled.env" >"$work/smoke.env"
 
 # In front of the real `docker`, for the deploy script: there is nowhere to pull this image
@@ -238,7 +239,9 @@ node --input-type=module - "http://127.0.0.1:$port/id" "$container" <<'JS'
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { EXAMPLE_PASSWORD } from "./example/password.ts";
 import { EXAMPLE_TOKEN } from "./example/token.ts";
+import { verifyPassword } from "./src/passwords.ts";
 import { createCookieJar, waitFor } from "./tests/helpers.ts";
 
 const [base, container] = process.argv.slice(2);
@@ -309,6 +312,19 @@ const [, token, hash] = /^token: (idg_\S+)\ntoken_hash: (\S+)\n$/.exec(printed) 
 assert.ok(token && hash, "new-token does not print a token and a hash");
 const isItsHash = createHash("sha256").update(token).digest("hex") === hash;
 assert.ok(isItsHash, "new-token prints a hash of something else");
+
+// The example's password signs its person in, as the code did.
+const password = EXAMPLE_PASSWORD;
+const withPassword = await send("POST", "/api/password/verify", { body: { email, password } });
+assert.equal(withPassword.json().identity.id, "m-7k3q9x2a");
+
+// Nor is this in a message: it holds a password.
+const made = docker("exec", container, "node", "dist/cli/new-password.js");
+const [, newPassword, passwordHash] =
+	/^password: (\S+)\npassword_hash: (\S+)\n$/.exec(made) ?? [];
+assert.ok(newPassword && passwordHash, "new-password does not print a password and a hash");
+const isHashOfIt = await verifyPassword(newPassword, passwordHash);
+assert.ok(isHashOfIt, "new-password prints a hash of something else");
 JS
 
 grep -q '"event":"login_ok"' "$deployment"/log/access-*.jsonl ||

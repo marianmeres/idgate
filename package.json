@@ -69,6 +69,7 @@
     "test:e2e": "pnpm --filter idgate-client run test:e2e",
     "example": "pnpm run build:client && node example/serve.ts",
     "new-token": "node src/cli/new-token.ts",
+    "new-password": "node src/cli/new-password.ts",
     "ci": "pnpm run typecheck && pnpm run lint && pnpm test && pnpm run check:client && pnpm run test:e2e",
     "smoke:npm": "node scripts/smoke-npm.ts",
     "smoke:image": "sh scripts/smoke-image.sh",

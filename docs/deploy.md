@@ -40,7 +40,7 @@ you deploy (`v0.1.0` for `0.1.0`), and make the two directories:
 docker-compose.yaml
 .env                   from .env.example
 scripts/deploy.sh
-config/                people.csv, agents.csv, the look and the texts
+config/                people.csv, agents.csv, passwords.csv, the look and the texts
 log/                   the access log
 ```
 
@@ -59,12 +59,17 @@ SMTP_FROM=idgate@example.com
 SMTP_HOST=smtp.example.com
 ```
 
+A deployment without a mail server has `MAIL_TRANSPORT=none` and `PASSWORDS=true` in place of the two
+`SMTP_…` lines, and people sign in with [a password](./configuration.md#the-passwords).
+
 `openssl rand -hex 32` makes the `SESSION_SECRET`. The file has secrets in it, so only you should be able
 to read it: `chmod 600 .env`. Compose reads a `$` as the start of a variable, so write `$$` for one in a
 password.
 
-**3. The people.** Write [`config/people.csv`](./configuration.md#the-people), and
-[`config/agents.csv`](./configuration.md#the-agents) when there are agents. An edit takes no restart.
+**3. The people.** Write [`config/people.csv`](./configuration.md#the-people),
+[`config/agents.csv`](./configuration.md#the-agents) when there are agents, and
+[`config/passwords.csv`](./configuration.md#the-passwords) when people sign in with a password. An edit
+takes no restart.
 
 **4. Start it.** The script pulls the version that `.env` names, starts it, and waits until it is
 healthy. When it is not, the script fails and shows the last lines of the log:
@@ -200,6 +205,7 @@ A restart takes a few seconds, and this is what becomes of things:
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
 | Who is signed in                          | They still are. A session is in its cookie, and nothing of it is on the server |
 | Access tokens                             | They work: their hashes are in `agents.csv`                                    |
+| Passwords                                 | They work: their hashes are in `passwords.csv`                                 |
 | A code that was sent and not typed in yet | It is gone. The person asks for a new one                                      |
 | The counts of the limits                  | They start from zero                                                           |
 

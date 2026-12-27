@@ -17,6 +17,8 @@ import { createIdgate } from "../src/app.ts";
 import type { IdentitySource } from "../src/identity.ts";
 import type { Identity } from "../src/kit.ts";
 import type { IdgateLogger, IdgateOptions, LimitOptions } from "../src/options.ts";
+import { hashPassword } from "../src/passwords.ts";
+import { PASSWORDS_FILE } from "../src/passwords-file.ts";
 import { PEOPLE_FILE } from "../src/people-file.ts";
 import { hashToken } from "../src/tokens.ts";
 
@@ -54,6 +56,30 @@ export const BOT: Identity = {
 /** An agents file with {@link BOT} in it, whose access token is `token`. */
 export function agentsFile(token: string): string {
 	return `id;name;groups;token_hash\na-deploy;Deploy bot;ops;${hashToken(token)}\n`;
+}
+
+/** The password of {@link JANA} in the tests that give her one. */
+export const JANA_PASSWORD = "a password of the tests alone";
+
+const hashes = new Map<string, Promise<string>>();
+
+/** A hash of `password`: the same one each time, because making one takes a while. */
+export function passwordHashOf(password: string): Promise<string> {
+	let hash = hashes.get(password);
+	if (hash === undefined) {
+		hash = hashPassword(password);
+		hashes.set(password, hash);
+	}
+	return hash;
+}
+
+/** A passwords file in which each id of `passwords` has the hash of its password. */
+export async function passwordsFile(passwords: Record<string, string>): Promise<string> {
+	let text = "id;password_hash\n";
+	for (const [id, password] of Object.entries(passwords)) {
+		text += `${id};${await passwordHashOf(password)}\n`;
+	}
+	return text;
 }
 
 /** The people file of a test instance, unless the test gives its own. */
@@ -165,6 +191,8 @@ export const TEST_LIMITS: Partial<LimitOptions> = {
 	otpRequestCooldownSeconds: 0,
 	otpRequestPerIp: { max: 20, perSeconds: 3600 },
 	otpVerifyPerIp: { max: 20, perSeconds: 3600 },
+	passwordPerEmail: { max: 10, perSeconds: 3600 },
+	passwordPerIp: { max: 20, perSeconds: 3600 },
 };
 
 export interface TestIdgateInput {
@@ -174,6 +202,8 @@ export interface TestIdgateInput {
 	people?: string | null;
 	/** What `agents.csv` holds. Default: no file. */
 	agents?: string;
+	/** What `passwords.csv` holds. Default: no file. */
+	passwords?: string;
 	/** Laid over {@link TEST_LIMITS}. */
 	limits?: Partial<LimitOptions>;
 	/** Any other option, laid over those of a test. */
@@ -226,9 +256,10 @@ export async function createTestIdgate(input: TestIdgateInput = {}): Promise<Tes
 	try {
 		await mkdir(dirs.config);
 		await mkdir(dirs.log);
-		const { people = DEFAULT_PEOPLE, agents } = input;
+		const { people = DEFAULT_PEOPLE, agents, passwords } = input;
 		if (people !== null) await writeConfig(PEOPLE_FILE, people);
 		if (agents !== undefined) await writeConfig(AGENTS_FILE, agents);
+		if (passwords !== undefined) await writeConfig(PASSWORDS_FILE, passwords);
 		idgate = createIdgate({
 			publicUrl: input.publicUrl ?? "https://example.com/id",
 			sessionSecret: "a-secret-of-the-tests-and-of-nothing-else",

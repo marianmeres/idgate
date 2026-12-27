@@ -1,7 +1,7 @@
 /**
  * The site that the browser tests look at: the example site with the page that was just built,
- * over a copy of the example's configuration. `playwright.config.ts` starts it, and stops it
- * with SIGTERM.
+ * over a copy of the example's configuration. People sign in with a code or with a password.
+ * `playwright.config.ts` starts it, and stops it with SIGTERM.
  *
  * All specs of a run share it, the desktop project first and then the phone. It has no route
  * that is only for tests: a spec reads the mail from a file, and changes the configuration as
@@ -50,6 +50,7 @@ const site = await startExampleSite({
 	configDir: configDir(),
 	logDir: logDir(),
 	mail,
+	passwords: true,
 	supportEmail: SUPPORT_EMAIL,
 	mainSiteUrl: MAIN_SITE.url,
 	// Codes are asked for again at once. A spec that needs the wait answers `api/boot` itself.
@@ -58,6 +59,8 @@ const site = await startExampleSite({
 		otpRequestCooldownSeconds: 0,
 		otpRequestPerIp: GENEROUS,
 		otpVerifyPerIp: GENEROUS,
+		passwordPerEmail: GENEROUS,
+		passwordPerIp: GENEROUS,
 	},
 });
 

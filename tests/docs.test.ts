@@ -7,6 +7,7 @@ import { describe, test } from "node:test";
 import { EXAMPLE_TOKEN } from "../example/token.ts";
 import { ENV_VARIABLES } from "../src/env.ts";
 import { resolveOptions } from "../src/options.ts";
+import { isPasswordHash } from "../src/passwords.ts";
 import { hashToken } from "../src/tokens.ts";
 import { VERSION } from "../src/version.ts";
 import type { TestIdgate } from "./helpers.ts";
@@ -14,6 +15,9 @@ import {
 	createCookieJar,
 	createTestLogger,
 	createTestTransport,
+	JANA_PASSWORD,
+	passwordHashOf,
+	passwordsFile,
 	requestCode,
 	signInAs,
 	withTestIdgate,
@@ -265,8 +269,8 @@ describe("docs/configuration.md", () => {
 			"publicUrl: required",
 			"sessionSecret: required",
 			"configDir: required",
-			"mail.transport: required",
-			"mail.from: required",
+			"mail.transport: required without `passwords`",
+			"mail.from: required with a transport",
 			"defaultLanguage: the first of `languages`",
 			"cookieName: made from `publicUrl`",
 			"clientDir: the page in the package",
@@ -318,10 +322,13 @@ describe("docs/api.md", () => {
 		});
 	}
 
-	/** The routes as the document writes them, each with its methods beside the main one. */
+	/**
+	 * The routes as the document writes them, each with its methods beside the main one. The
+	 * instance has every way to sign in, and so every route.
+	 */
 	async function readRoutes(): Promise<Map<string, string[]>> {
 		const routes = new Map<string, string[]>();
-		await withTestIdgate({}, async ({ idgate }) => {
+		await withTestIdgate({ options: { passwords: true } }, async ({ idgate }) => {
 			const { basePath } = idgate.options;
 			const byPath = Map.groupBy(idgate.app.routes(), ({ route }) =>
 				route
@@ -359,13 +366,15 @@ describe("docs/api.md", () => {
 // --- the answers ------------------------------------------------------------------------
 
 /** An instance whose answers are the ones that the documents show. */
-const withShown = (body: (t: TestIdgate) => Promise<void>): Promise<void> =>
+const withShown = async (body: (t: TestIdgate) => Promise<void>): Promise<void> =>
 	withTestIdgate(
 		{
 			people: "id;email;name;groups\nm-7k3q9x2a;jana@example.com;Jana Nová;board\n",
 			agents: `id;name;groups;token_hash\na-example-bot;Example bot;bots;${hashToken(EXAMPLE_TOKEN)}\n`,
+			passwords: await passwordsFile({ "m-7k3q9x2a": JANA_PASSWORD }),
 			limits: { otpRequestCooldownSeconds: 30 },
 			options: {
+				passwords: true,
 				supportEmail: "help@example.com",
 				mainSiteUrl: "https://example.com",
 			},
@@ -425,6 +434,12 @@ describe("the answers in the documents are the real ones", () => {
 			const right = { email: EMAIL, code };
 			const verified = await answer(t.post("/api/otp/verify", right, { jar }));
 			assert.deepEqual(shownFor("POST /api/otp/verify"), [verified, refused]);
+
+			const guess = { email: EMAIL, password: `${JANA_PASSWORD}?` };
+			const notTaken = await answer(t.post("/api/password/verify", guess), 401);
+			const known = { email: EMAIL, password: JANA_PASSWORD };
+			const taken = await answer(t.post("/api/password/verify", known));
+			assert.deepEqual(shownFor("POST /api/password/verify"), [taken, notTaken]);
 		}));
 });
 
@@ -474,11 +489,14 @@ describe("the example in the README", () => {
 // --- what must not be in a document -----------------------------------------------------
 
 describe("no document", () => {
-	/** What looks like a token, or like the hash of one. */
+	/** What looks like a token, or like the hash of one, or like the hash of a password. */
 	const secretsIn = (text: string): string[] =>
 		[
 			...text.matchAll(/\bidg_[\w-]+|(?<![\w-])[0-9a-f]{64}(?![\w-])/gi),
 			...text.matchAll(/(?<=\bBearer )(?![$<…])[!#-&(-~]+/g),
+			...[...text.matchAll(/\bscrypt:[\w=:-]+/g)].filter(([found]) =>
+				isPasswordHash(found),
+			),
 		].map(([found]) => found);
 
 	test("has a token other than the example's, or a hash that somebody could copy", () => {
@@ -488,13 +506,16 @@ describe("no document", () => {
 		}
 	});
 
-	test("a token is found", () => {
+	test("a token is found, and so is the hash of a password", async () => {
 		const token = "idg_abc-DEF_123";
 		assert.deepEqual(secretsIn(`-H 'Authorization: Bearer ${token}'`), [
 			token,
 			token,
 		]);
 		assert.deepEqual(secretsIn(`x;${hashToken(token)}\n`), [hashToken(token)]);
+		const passwordHash = await passwordHashOf("somebody's password");
+		assert.deepEqual(secretsIn(`m-1;${passwordHash}\n`), [passwordHash]);
+		assert.deepEqual(secretsIn("m-1;scrypt:ln=15:r=8:p=3:…\n"), []);
 		assert.deepEqual(secretsIn('"Bearer $TOKEN", Bearer <token>, `idg_`, idg_…'), []);
 	});
 });

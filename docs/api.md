@@ -13,38 +13,41 @@ first one too: [Inside an app](./embedding.md).
 
 ## `@marianmeres/idgate`
 
-| Name                       | What it is                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------- |
-| `createIdgate`             | [Makes an instance](#createidgateoptions) out of options                              |
-| `startServer`              | [Makes one and serves it](#startserveroptions-listen)                                 |
-| `resolveOptions`           | [Checks options](#resolveoptionsoptions) and fills in the defaults                    |
-| `resolveEnvOptions`        | [Reads environment variables](#resolveenvoptionsenv) into options                     |
-| `ENV_VARIABLES`            | The names of the variables it reads, as a list                                        |
-| `ConfigError`              | What a setting that cannot work throws. Its message names the setting                 |
-| `createFileIdentities`     | [The identity source over the two files](#createfileidentities-configdir-logger-)     |
-| `loadPeople`               | [Reads `people.csv`](#loadpeopleconfigdir-logger-loadagentsconfigdir-logger)          |
-| `loadAgents`               | [Reads `agents.csv`](#loadpeopleconfigdir-logger-loadagentsconfigdir-logger)          |
-| `newToken`                 | [Makes an access token](#newtoken-hashtokentoken)                                     |
-| `hashToken`                | [The hash of a token](#newtoken-hashtokentoken), which is all that idgate keeps of it |
-| `normalizeEmail`           | [An address as idgate compares it](#normalizeemailtext)                               |
-| `VERSION`                  | The version of the package                                                            |
-| `CONTRACT_VERSION`         | As in [the kit](#marianmeresidgatekit)                                                |
-| `IdentityUnavailableError` | As in [the kit](#marianmeresidgatekit)                                                |
-| `IdgateOptions`            | Type: [the options](./configuration.md#options)                                       |
-| `ResolvedOptions`          | Type: the options without a gap, and what follows from `publicUrl`                    |
-| `Idgate`                   | Type: [an instance](#createidgateoptions)                                             |
-| `IdgateServer`             | Type: [a server that runs](#startserveroptions-listen)                                |
-| `ListenOptions`            | Type: where it listens                                                                |
-| `IdgateLogger`             | Type: `debug`, `log`, `warn` and `error`. `console` fits                              |
-| `IdentitySource`           | Type: [an identity source](./configuration.md#an-identity-source-of-your-own)         |
-| `AccessHook`               | Type: the function `onAccess`                                                         |
-| `AccessRecord`             | Type: a record of [the access log](./configuration.md#the-access-log)                 |
-| `AccessEntry`              | Type: a record without its time                                                       |
-| `BootPayload`              | Type: the answer of [`GET /api/boot`](#get-apiboot)                                   |
-| `Identity`                 | Type, as in [the kit](#marianmeresidgatekit)                                          |
-| `IdentityAnswer`           | Type, as in [the kit](#marianmeresidgatekit)                                          |
-| `IdentityKit`              | Type, as in [the kit](#marianmeresidgatekit)                                          |
-| `Credentials`              | Type, as in [the kit](#marianmeresidgatekit)                                          |
+| Name                       | What it is                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| `createIdgate`             | [Makes an instance](#createidgateoptions) out of options                                          |
+| `startServer`              | [Makes one and serves it](#startserveroptions-listen)                                             |
+| `resolveOptions`           | [Checks options](#resolveoptionsoptions) and fills in the defaults                                |
+| `resolveEnvOptions`        | [Reads environment variables](#resolveenvoptionsenv) into options                                 |
+| `ENV_VARIABLES`            | The names of the variables it reads, as a list                                                    |
+| `ConfigError`              | What a setting that cannot work throws. Its message names the setting                             |
+| `createFileIdentities`     | [The identity source over the files](#createfileidentities-configdir-logger-)                     |
+| `loadPeople`               | [Reads `people.csv`](#loadpeopleconfigdir-logger-loadagentsconfigdir-logger)                      |
+| `loadAgents`               | [Reads `agents.csv`](#loadpeopleconfigdir-logger-loadagentsconfigdir-logger)                      |
+| `loadPasswords`            | [Reads `passwords.csv`](#loadpeopleconfigdir-logger-loadagentsconfigdir-logger)                   |
+| `newToken`                 | [Makes an access token](#newtoken-hashtokentoken)                                                 |
+| `hashToken`                | [The hash of a token](#newtoken-hashtokentoken), which is all that idgate keeps of it             |
+| `newPassword`              | [Makes a password](#newpassword-hashpasswordpassword)                                             |
+| `hashPassword`             | [The hash of a password](#newpassword-hashpasswordpassword), which is all that idgate keeps of it |
+| `normalizeEmail`           | [An address as idgate compares it](#normalizeemailtext)                                           |
+| `VERSION`                  | The version of the package                                                                        |
+| `CONTRACT_VERSION`         | As in [the kit](#marianmeresidgatekit)                                                            |
+| `IdentityUnavailableError` | As in [the kit](#marianmeresidgatekit)                                                            |
+| `IdgateOptions`            | Type: [the options](./configuration.md#options)                                                   |
+| `ResolvedOptions`          | Type: the options without a gap, and what follows from `publicUrl`                                |
+| `Idgate`                   | Type: [an instance](#createidgateoptions)                                                         |
+| `IdgateServer`             | Type: [a server that runs](#startserveroptions-listen)                                            |
+| `ListenOptions`            | Type: where it listens                                                                            |
+| `IdgateLogger`             | Type: `debug`, `log`, `warn` and `error`. `console` fits                                          |
+| `IdentitySource`           | Type: [an identity source](./configuration.md#an-identity-source-of-your-own)                     |
+| `AccessHook`               | Type: the function `onAccess`                                                                     |
+| `AccessRecord`             | Type: a record of [the access log](./configuration.md#the-access-log)                             |
+| `AccessEntry`              | Type: a record without its time                                                                   |
+| `BootPayload`              | Type: the answer of [`GET /api/boot`](#get-apiboot)                                               |
+| `Identity`                 | Type, as in [the kit](#marianmeresidgatekit)                                                      |
+| `IdentityAnswer`           | Type, as in [the kit](#marianmeresidgatekit)                                                      |
+| `IdentityKit`              | Type, as in [the kit](#marianmeresidgatekit)                                                      |
+| `Credentials`              | Type, as in [the kit](#marianmeresidgatekit)                                                      |
 
 ### `createIdgate(options)`
 
@@ -73,7 +76,7 @@ It returns an `Idgate`:
 | `app`             | A [demino](https://www.npmjs.com/package/@marianmeres/demino) app at the path of `publicUrl`. It is a function that takes a `Request` and gives a `Promise` of a `Response`     |
 | `kit`             | An [`IdentityKit`](#marianmeresidgatekit) that asks this instance in the same process. It works whether or not `app` is served                                                  |
 | `options`         | The options with their defaults, as `resolveOptions` gives them                                                                                                                 |
-| `identities`      | The identity source: yours, or the one over the two files                                                                                                                       |
+| `identities`      | The identity source: yours, or the one over the files                                                                                                                           |
 | `checkWritable()` | Creates `logDir` when it is missing, and rejects with a `ConfigError` when nothing can be written there. Call it before you serve: without a log that works, nobody can sign in |
 | `close()`         | Stops the timer that removes old files of the log. Nothing else is left running                                                                                                 |
 
@@ -116,19 +119,21 @@ const { options, mail, listen } = resolveEnvOptions((name) => process.env[name])
 ```
 
 `options` are those of `createIdgate` without `mail`. `mail` is `{ kind, from }`, where `kind` is
-`smtp`, `mock` or `log`: the transport is yours to make. `listen` is `{ host, port }`.
+`smtp`, `mock` or `log`: the transport is yours to make. It is `null` with `MAIL_TRANSPORT=none`,
+for an instance without mail. `listen` is `{ host, port }`.
 
 ### `createFileIdentities({ configDir, logger? })`
 
-The identity source that an instance has when it is given none: `people.csv` and `agents.csv` of
-`configDir`, read on every call. It never rejects. A file that cannot be read holds nobody, with a
-warning.
+The identity source that an instance has when it is given none: `people.csv`, `agents.csv` and
+`passwords.csv` of `configDir`, read on every call. It never rejects. A file that cannot be read
+holds nobody, with a warning.
 
 ### `loadPeople(configDir, logger?)`, `loadAgents(configDir, logger?)`
 
-Read one of the two files, for a tool or a test. Neither ever rejects, and what is wrong with a file
-is a warning. `loadPeople` resolves to a list of identities, and `loadAgents` to a list of
-`{ identity, tokenHash, row }`.
+Read one of the files, for a tool or a test. None ever rejects, and what is wrong with a file is a
+warning. `loadPeople` resolves to a list of identities, and `loadAgents` to a list of
+`{ identity, tokenHash, row }`. `loadPasswords(configDir, logger?)` reads `passwords.csv` in the
+same way, and resolves to a list of `{ id, passwordHash, row }`.
 
 ```ts
 import { loadPeople } from "@marianmeres/idgate";
@@ -142,6 +147,21 @@ console.log(`${people.length} people may sign in`);
 `newToken` returns a new [access token](./configuration.md#access-tokens): `idg_` and 32 random bytes
 as base64url. `hashToken` returns the SHA-256 of a token in lower-case hexadecimal, which is what
 `agents.csv` holds and what `byTokenHash` of an identity source is asked with.
+
+### `newPassword()`, `hashPassword(password)`
+
+`newPassword` returns a new [password](./configuration.md#the-passwords): four groups of four letters
+and digits, with 79 random bits. `hashPassword` resolves to what idgate keeps of a password: a text
+that begins with `scrypt:` and has no comma, semicolon or quote in it. That is what `passwords.csv`
+holds, and what `passwordHashByEmail` of an identity source gives. Every call gives another hash of
+the same password, and takes some tenths of a second, on purpose.
+
+```ts
+import { hashPassword, newPassword } from "@marianmeres/idgate";
+
+const password = newPassword();
+await members.setPasswordHash(id, await hashPassword(password));
+```
 
 ### `normalizeEmail(text)`
 
@@ -228,23 +248,27 @@ with `Cache-Control: no-store` for example.
 Every path is under the path of `publicUrl`. With `https://example.com/id` the first one is
 `https://example.com/id/health`.
 
-| Route                     | For whom              | What it is                                                                        |
-| ------------------------- | --------------------- | --------------------------------------------------------------------------------- |
-| `GET /health`             | a monitor             | [Whether it runs](#get-health)                                                    |
-| `GET /api/whoami`         | the apps              | [Whom a request belongs to](#get-apiwhoami)                                       |
-| `POST /api/logout`        | the apps and the page | [Signs a person out](#post-apilogout)                                             |
-| `GET /api/boot`           | the page              | [What the page needs](#get-apiboot)                                               |
-| `POST /api/otp/request`   | the page              | [Asks for a code](#post-apiotprequest)                                            |
-| `POST /api/otp/verify`    | the page              | [Signs in with it](#post-apiotpverify)                                            |
-| `GET /`                   | people                | The page                                                                          |
-| `GET /theme.css`          | the page              | [The colours](./configuration.md#colours-and-fonts), and the deployment's own CSS |
-| `GET /favicon.svg`        | the page              | The deployment's icon, or the one of the package                                  |
-| `GET /public/*`           | the page              | The files of `public/` in the configuration directory                             |
-| `GET /assets/*`           | the page              | The files of the build                                                            |
-| `GET /<name>.<extension>` | the page              | A file beside the page in the build                                               |
+| Route                       | For whom              | What it is                                                                        |
+| --------------------------- | --------------------- | --------------------------------------------------------------------------------- |
+| `GET /health`               | a monitor             | [Whether it runs](#get-health)                                                    |
+| `GET /api/whoami`           | the apps              | [Whom a request belongs to](#get-apiwhoami)                                       |
+| `POST /api/logout`          | the apps and the page | [Signs a person out](#post-apilogout)                                             |
+| `GET /api/boot`             | the page              | [What the page needs](#get-apiboot)                                               |
+| `POST /api/otp/request`     | the page              | [Asks for a code](#post-apiotprequest)                                            |
+| `POST /api/otp/verify`      | the page              | [Signs in with it](#post-apiotpverify)                                            |
+| `POST /api/password/verify` | the page              | [Signs in with a password](#post-apipasswordverify)                               |
+| `GET /`                     | people                | The page                                                                          |
+| `GET /theme.css`            | the page              | [The colours](./configuration.md#colours-and-fonts), and the deployment's own CSS |
+| `GET /favicon.svg`          | the page              | The deployment's icon, or the one of the package                                  |
+| `GET /public/*`             | the page              | The files of `public/` in the configuration directory                             |
+| `GET /assets/*`             | the page              | The files of the build                                                            |
+| `GET /<name>.<extension>`   | the page              | A file beside the page in the build                                               |
 
 `GET /api/whoami` and `POST /api/logout` are [the contract](./contract.md) with the apps, and keep
 their shape. The other routes under `/api` belong to idgate's own page and change with it.
+
+The routes of a way to sign in are there only in an instance that has it: the two under `/api/otp`
+need `mail`, and the one under `/api/password` needs `passwords`. Elsewhere they are a `404`.
 
 - An answer under `/api` is JSON, and is not to be stored.
 - A body is a JSON object of up to 16 kB, sent as `application/json` and with its length.
@@ -268,6 +292,7 @@ An error is `{ "error": "<text>" }` with one of these statuses:
 | `429`  |                          | Too many attempts. The header `Retry-After` has the seconds to wait                                                 |
 | `500`  |                          | It went wrong on the server, and only its log says why. A sign-in that could not be recorded is one of these        |
 | `503`  | `identities_unavailable` | [The identity source](./configuration.md#an-identity-source-of-your-own) cannot answer, so nobody can say who it is |
+| `503`  | `passwords_busy`         | Too many passwords wait to be checked. The next try may pass                                                        |
 
 Where the table has no text, it is a sentence for people and may change.
 
@@ -332,6 +357,7 @@ What the page needs before it draws anything. It takes the address to come back 
 	"languages": ["en", "sk"],
 	"defaultLanguage": "en",
 	"messages": { "en": { "app.title": "Example club" }, "sk": {} },
+	"signInWith": ["code", "password"],
 	"otp": { "codeLength": 6, "resendCooldownSeconds": 30 },
 	"supportEmail": "help@example.com",
 	"mainSiteUrl": "https://example.com/",
@@ -342,9 +368,12 @@ What the page needs before it draws anything. It takes the address to come back 
 ```
 
 - `messages` are the deployment's own texts, by language.
+- `signInWith` is what a person may sign in with here: `code` in an instance that has mail, and
+  `password` where [`passwords`](./configuration.md#the-passwords) is on. The page starts with the
+  first one. `otp` is about the codes, and means nothing without them.
 - `logo` has addresses that start from the page, and is `null` without a logo. So is its `dark`.
-- `identity` is the person who is signed in. It is never an agent: this route and the next two look at
-  the cookie only.
+- `identity` is the person who is signed in. It is never an agent: this route and the next three look
+  at the cookie only.
 - `redirect` is where to go once somebody is signed in: the `return`, when
   [it is an address to go to](./security.md#where-idgate-sends-a-browser), or `null`.
 
@@ -391,3 +420,34 @@ there is no code to try:
 ```
 
 It is taken only from idgate's own page. Errors: `403`, `429`, `500`, `503`.
+
+### `POST /api/password/verify`
+
+Signs in with a password: `{ "email": "jana@example.com", "password": "…" }`. It is there only where
+[`passwords`](./configuration.md#the-passwords) is on. When the two go together, the answer sets the
+session cookie:
+
+```json
+{
+	"ok": true,
+	"identity": {
+		"id": "m-7k3q9x2a",
+		"kind": "person",
+		"email": "jana@example.com",
+		"name": "Jana Nová",
+		"groups": ["board"]
+	}
+}
+```
+
+Otherwise it is a `401`, and says no more:
+
+```json
+{ "ok": false }
+```
+
+The answer is the same for a wrong password, for a person who has none and for an address that is
+nobody's, and takes the same time. A try is counted against
+[the limits](./security.md#passwords) before the password is looked at, right or wrong.
+
+It is taken only from idgate's own page. Errors: `400 invalid_email`, `403`, `429`, `500`, `503`.

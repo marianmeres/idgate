@@ -12,32 +12,34 @@
 
 The source is TypeScript that Node runs directly; `dist/` is built only for publishing.
 
-| Command                             | Does                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------- |
-| `pnpm install`                      | installs the dev tooling, and what the page is built with            |
-| `pnpm run dev`                      | the server over `example/`, and again after every edit               |
-| `pnpm run dev:client`               | the page's dev server, see below                                     |
-| `pnpm run example`                  | builds the page, then idgate and two apps that use it, on one site   |
-| `pnpm run new-token`                | prints a new access token and its hash                               |
-| `pnpm test` / `pnpm run test:watch` | `node --test` over `tests/**/*.test.ts`                              |
-| `pnpm run test:e2e`                 | `build:client`, then the page in a browser: `client/e2e/`            |
-| `pnpm run typecheck`                | `tsc --noEmit` over `src`, `tests`, `example` and `scripts`          |
-| `pnpm run lint`                     | `biome check .` — format, lint and import order, read-only           |
-| `pnpm run check:client`             | `svelte-check` over `client`, and the format of its `.svelte` files  |
-| `pnpm run format`                   | fixes format, lint and import order, in `.svelte` files the format   |
-| `pnpm run ci`                       | typecheck + lint + test + `check:client` + `test:e2e`: CI's run      |
-| `pnpm run build`                    | `tsc -p tsconfig.build.json` → `dist/`, then `build:client`          |
-| `pnpm run build:client`             | Vite: `client/` → `dist/client/`                                     |
-| `pnpm run smoke:npm`                | packs the package, installs it elsewhere and uses it. Needs npm      |
-| `pnpm run smoke:image`              | builds the image, deploys it here and uses it. Needs Docker          |
-| `sh scripts/build-image.sh [tag]`   | builds `dist/` and the image `idgate:<tag>`, by default `dev`        |
-| `pnpm run version:check`            | whether `client/` has the version of the package                     |
-| `pnpm run release`                  | `ci`, then bump, commit, tag, push (`@marianmeres/release` via npx)  |
-| `pnpm run rp` / `pnpm run rpm`      | patch / minor release: `ci`, bump, tag, build and publish, then push |
+| Command                             | Does                                                                   |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm install`                      | installs the dev tooling, and what the page is built with              |
+| `pnpm run dev`                      | the server over `example/`, and again after every edit                 |
+| `pnpm run dev:client`               | the page's dev server, see below                                       |
+| `pnpm run example`                  | builds the page, then idgate and two apps that use it, on one site     |
+| `pnpm run new-token`                | prints a new access token and its hash                                 |
+| `pnpm run new-password`             | prints a new password and its hash; with `--stdin`, hashes a typed one |
+| `pnpm test` / `pnpm run test:watch` | `node --test` over `tests/**/*.test.ts`                                |
+| `pnpm run test:e2e`                 | `build:client`, then the page in a browser: `client/e2e/`              |
+| `pnpm run typecheck`                | `tsc --noEmit` over `src`, `tests`, `example` and `scripts`            |
+| `pnpm run lint`                     | `biome check .` — format, lint and import order, read-only             |
+| `pnpm run check:client`             | `svelte-check` over `client`, and the format of its `.svelte` files    |
+| `pnpm run format`                   | fixes format, lint and import order, in `.svelte` files the format     |
+| `pnpm run ci`                       | typecheck + lint + test + `check:client` + `test:e2e`: CI's run        |
+| `pnpm run build`                    | `tsc -p tsconfig.build.json` → `dist/`, then `build:client`            |
+| `pnpm run build:client`             | Vite: `client/` → `dist/client/`                                       |
+| `pnpm run smoke:npm`                | packs the package, installs it elsewhere and uses it. Needs npm        |
+| `pnpm run smoke:image`              | builds the image, deploys it here and uses it. Needs Docker            |
+| `sh scripts/build-image.sh [tag]`   | builds `dist/` and the image `idgate:<tag>`, by default `dev`          |
+| `pnpm run version:check`            | whether `client/` has the version of the package                       |
+| `pnpm run release`                  | `ci`, then bump, commit, tag, push (`@marianmeres/release` via npx)    |
+| `pnpm run rp` / `pnpm run rpm`      | patch / minor release: `ci`, bump, tag, build and publish, then push   |
 
 To work on the page, run `pnpm run dev` and, in another terminal, `pnpm run dev:client`, and open
 <http://localhost:21491>. The page comes from there, and what it asks the server for is passed on.
-The code to sign in with is printed where the server runs.
+The code to sign in with is printed where the server runs. The example has passwords on too:
+the one of `jana@example.com` is in `example/password.ts`.
 
 `pnpm run example` is at <http://127.0.0.1:21492>: idgate at `/id/`, and the same small app twice.
 At `/app/` it asks idgate over HTTP, and at `/inside/` in the same process.
@@ -118,8 +120,8 @@ tmp/             scratch, gitignored
    kind `person`, an **agent** one of the kind `agent`. Types, options, answers and error
    codes say `identity`; the other two only where one kind is meant.
 6. **The environment** — read only by `src/main.ts` and `src/healthcheck.ts`. Everything else
-   takes options, and logs through the logger from them: no `console.*` in `src/`. No token
-   and no cell of `agents.csv` is ever logged.
+   takes options, and logs through the logger from them: no `console.*` in `src/`. No token,
+   no password and no cell of `agents.csv` or `passwords.csv` is ever logged.
 7. **Tests** — `node:test` + `node:assert/strict`; one `*.test.ts` per module under `tests/`.
    `.env` is loaded if present (`--env-file-if-exists`), see `.env.example`. No test reaches
    the network. A server that a test starts takes its port from the operating system.
@@ -138,7 +140,13 @@ tmp/             scratch, gitignored
 10. **The contract** — `src/kit.ts`, `GET api/whoami` and `docs/contract.md` say the same, and
     apps of other versions rely on it. A change that an older kit cannot read needs a new
     `CONTRACT_VERSION`. Asked over HTTP or in the same process, the answer is the same.
-11. **Publishing** — `dist` and `docs` (`files`), `exports` with `types` first. What each entry
+11. **The ways to sign in** — a code by mail (`mail`) and a password (`passwords`) are each one
+    function in `src/app.ts`, with routes of its own that exist only in an instance that has
+    that way. What the page offers is `signInWith` of `api/boot`, decided for the deployment
+    and never for an address. Each way does the same work, in the same order, for an address
+    that is known and one that is not. A password is set by the operator only: no route changes
+    or resets one.
+12. **Publishing** — `dist` and `docs` (`files`), `exports` with `types` first. What each entry
     exports is pinned by `tests/package.test.ts`. After a change to the entries, `files`, the
     dependencies or the build, run `pnpm run smoke:npm` and `pnpm run smoke:image`. Releasing
     is a human action: `pnpm run rp` / `rpm` (patch / minor), or
@@ -163,7 +171,7 @@ tmp/             scratch, gitignored
 
 - [README.md](./README.md) — what idgate is, and the quick starts
 - [docs/configuration.md](./docs/configuration.md) — every option and variable, the people, the
-  agents and their tokens, the look, the texts, the access log, an identity source
+  agents and their tokens, the passwords, the look, the texts, the access log, an identity source
 - [docs/contract.md](./docs/contract.md) — what an app asks idgate, and what it does with the
   answer; keep it in step with `src/kit.ts` and `GET api/whoami`
 - [docs/api.md](./docs/api.md) — every export of the three entries, and every HTTP route

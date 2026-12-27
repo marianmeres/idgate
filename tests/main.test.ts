@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import type { SendOptions } from "@marianmeres/send-email";
+import { EXAMPLE_PASSWORD } from "../example/password.ts";
 import { resolveEnvOptions } from "../src/env.ts";
 import { healthUrl } from "../src/healthcheck.ts";
 import type { IdgateServer } from "../src/main.ts";
@@ -238,11 +239,9 @@ describe("the mail transport that the environment names", () => {
 		test(`MAIL_TRANSPORT ${value ?? "without a value"}: ${name}`, () => {
 			const env = getter({ ...ENV, MAIL_TRANSPORT: value });
 			const logger = createTestLogger();
-			const transport = createMailTransport(
-				resolveEnvOptions(env).mail.kind,
-				env,
-				logger,
-			);
+			const { mail } = resolveEnvOptions(env);
+			assert.ok(mail);
+			const transport = createMailTransport(mail.kind, env, logger);
 			assert.equal(transport.name, name);
 			const said = logger.lines.map(({ level, text }) => [
 				level,
@@ -340,10 +339,76 @@ describe("the program", () => {
 			}
 		}));
 
+	test("without mail, serves and signs a person in with a password", () =>
+		withDeployment(async ({ configDir, logDir }) => {
+			// Nothing of a mail server, and no sender.
+			const env = {
+				PUBLIC_URL: "http://localhost/id",
+				SESSION_SECRET: SECRET,
+				CONFIG_DIR: configDir,
+				LOG_DIR: logDir,
+				MAIL_TRANSPORT: "none",
+				PASSWORDS: "true",
+				PORT: "0",
+			};
+			const { child, exited, output } = start(MAIN, env);
+			try {
+				const listening = /Listening on (http:\S+?:\d+\/id)\//;
+				await waitFor(() => listening.test(output()), "the server", 15_000);
+				const [, url = ""] = listening.exec(output()) ?? [];
+				const post = (path: string, body: unknown): Promise<Response> =>
+					fetch(url + path, {
+						method: "POST",
+						body: JSON.stringify(body),
+						headers: {
+							origin: "http://localhost",
+							"content-type": "application/json",
+						},
+					});
+
+				const email = "jana@example.com";
+				const wrong = await post("/api/password/verify", {
+					email,
+					password: `${EXAMPLE_PASSWORD}?`,
+				});
+				assert.equal(wrong.status, 401);
+				assert.deepEqual(await wrong.json(), { ok: false });
+
+				const signedIn = await post("/api/password/verify", {
+					email,
+					password: EXAMPLE_PASSWORD,
+				});
+				assert.equal(signedIn.status, 200);
+				const jar = createCookieJar();
+				jar.store(signedIn);
+				const whoami = await fetch(`${url}/api/whoami`, {
+					headers: { cookie: jar.header() },
+				});
+				const { identity } = (await whoami.json()) as {
+					identity: { id: string };
+				};
+				assert.equal(identity.id, "m-7k3q9x2a");
+
+				// There is nobody to send a code.
+				const asked = await post("/api/otp/request", { email });
+				assert.equal(asked.status, 404);
+				await asked.body?.cancel();
+
+				assert.doesNotMatch(output(), /mail/i);
+				assert.ok(!output().includes(EXAMPLE_PASSWORD));
+				child.kill("SIGTERM");
+				assert.equal(await exited, 0, output());
+			} finally {
+				child.kill("SIGKILL");
+			}
+		}));
+
 	test("a setting that cannot work is one message and exit code 1", async () => {
 		for (const [env, message] of [
 			[{}, /not set: PUBLIC_URL, SESSION_SECRET, CONFIG_DIR, SMTP_FROM/],
 			[{ ...ENV, SMTP_PORT: "no-port" }, /SMTP_PORT/],
+			[{ ...ENV, MAIL_TRANSPORT: "none" }, /MAIL_TRANSPORT is none, which needs/],
+			[{ ...ENV, PASSWORDS: "yes" }, /PASSWORDS must be true or false/],
 			[{ ...ENV, MAIL_TRANSPORT: "mock" }, /"configDir" must be an existing/],
 		] as const) {
 			const { exited, output } = start(MAIN, env);

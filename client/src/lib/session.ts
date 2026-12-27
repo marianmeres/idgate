@@ -46,6 +46,29 @@ export async function verifyCode(email: string, code: string): Promise<VerifyRes
 }
 
 /**
+ * Tries `password` for `email`. When the two go together the person is signed in:
+ * `boot.identity` is set. `false` says that they do not, and never which of them is wrong.
+ *
+ * @throws what `errors.ts` reads, for any failure but a password that was refused.
+ */
+export async function signInWithPassword(
+	email: string,
+	password: string,
+): Promise<boolean> {
+	try {
+		const { identity } = await api.post<{ identity: Identity }>(
+			"api/password/verify",
+			{ email, password },
+		);
+		boot.changeIdentity(identity);
+		return true;
+	} catch (err) {
+		if (httpStatus(err) !== 401) throw err;
+		return false;
+	}
+}
+
+/**
  * Signs out, in this browser. When it fails nothing changes: the session may still be there,
  * and the page must not say that it is not.
  *

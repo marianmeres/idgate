@@ -6,8 +6,9 @@
  * | --- | --- |
  * | `GET /health` | `{ "ok": true }` |
  * | `GET /api/boot` | What the page needs before anything else, and who is signed in |
- * | `POST /api/otp/request` | Asks for a code |
- * | `POST /api/otp/verify` | Signs in with a code |
+ * | `POST /api/otp/request` | Asks for a code, in an instance that has `mail` |
+ * | `POST /api/otp/verify` | Signs in with a code, in an instance that has `mail` |
+ * | `POST /api/password/verify` | Signs in with a password, where `passwords` is on |
  * | `POST /api/logout`, and `OPTIONS` | Signs out in this browser, also from the site's other origins |
  * | `GET /api/whoami`, and `OPTIONS` | Tells an app whom a request belongs to |
  * | `GET /theme.css` | The look of the page |
@@ -38,10 +39,11 @@ import type {
 import { cors, demino, parseCookies, serializeCookie } from "@marianmeres/demino";
 import { createHttpError, getErrorMessage, HTTP_ERROR } from "@marianmeres/http-utils";
 import type { SendOptions } from "@marianmeres/send-email";
-import type { AccessEntry } from "./access-log.ts";
+import type { AccessEntry, SignInMethod } from "./access-log.ts";
 import { createAccessLog } from "./access-log.ts";
 import { PUBLIC_DIR, registerClientRoutes } from "./client-assets.ts";
 import { createFileIdentities } from "./file-identities.ts";
+import type { Limiters } from "./guards.ts";
 import {
 	clientIp,
 	createLimiters,
@@ -60,6 +62,11 @@ import type { IdgateOptions, ResolvedOptions } from "./options.ts";
 import { resolveOptions } from "./options.ts";
 import type { OtpFailure } from "./otp.ts";
 import { createOtpStore } from "./otp.ts";
+import {
+	createPasswordChecker,
+	isPasswordHash,
+	PasswordsBusyError,
+} from "./passwords.ts";
 import { resolveReturn } from "./return-address.ts";
 import {
 	CODE_COOKIE_SUFFIX,
@@ -105,6 +112,12 @@ export interface BootPayload {
 	defaultLanguage: string;
 	/** The deployment's own texts by language: `{}` for a language it has none for. */
 	messages: Record<string, Record<string, string>>;
+	/**
+	 * What a person may sign in with here, first what the page starts with: `"code"` in an
+	 * instance that has `mail`, `"password"` where `passwords` is on. Never empty.
+	 */
+	signInWith: SignInMethod[];
+	/** Of the codes. They mean nothing where nobody signs in with one. */
 	otp: { codeLength: number; resendCooldownSeconds: number };
 	supportEmail: string | null;
 	mainSiteUrl: string | null;
@@ -161,9 +174,20 @@ export function createIdgate(options: IdgateOptions): Idgate {
 	});
 
 	/**
-	 * What the identity source answers to one lookup, when `isExpected` takes it, and `null`
-	 * for anything else. A source that cannot answer fails the request with a 503, so that it
-	 * is never read as nobody.
+	 * What the identity source answers to one lookup. A source that cannot answer fails the
+	 * request with a 503, so that it is never read as nobody.
+	 */
+	async function askSource<T>(lookup: () => Promise<T>): Promise<T> {
+		try {
+			return await lookup();
+		} catch (err) {
+			o.logger.error(`The identity source cannot answer: ${errorMessage(err)}`);
+			throw createHttpError(503, "identities_unavailable", null, err);
+		}
+	}
+
+	/**
+	 * The identity of one lookup, when `isExpected` takes it, and `null` for anything else.
 	 *
 	 * The answer is copied, because a host's source may hand over a whole row of its own, and
 	 * what is not a part of an identity must not go out with it.
@@ -172,13 +196,7 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		lookup: () => Promise<Identity | null>,
 		isExpected: (identity: Identity) => identity is T,
 	): Promise<T | null> {
-		let answer: Identity | null;
-		try {
-			answer = await lookup();
-		} catch (err) {
-			o.logger.error(`The identity source cannot answer: ${errorMessage(err)}`);
-			throw createHttpError(503, "identities_unavailable", null, err);
-		}
+		const answer = await askSource(lookup);
 		if (!answer) return null;
 		const { id, kind, email, name, groups } = answer;
 		const identity: Identity = { id, kind, email, name, groups };
@@ -191,6 +209,21 @@ export function createIdgate(options: IdgateOptions): Idgate {
 			() => identities.byEmail(email),
 			(found): found is Person => isPerson(found) && found.email === email,
 		);
+	}
+
+	/**
+	 * What the password of the person with this address is known by, or `null` for none. A
+	 * hash that cannot be checked is none too, and is said without the hash.
+	 */
+	async function passwordHashByEmail(email: string): Promise<string | null> {
+		const hash = await askSource(
+			async () => (await identities.passwordHashByEmail?.(email)) ?? null,
+		);
+		if (hash === null || isPasswordHash(hash)) return hash;
+		o.logger.warn(
+			"The identity source gave what is not a password hash for a person",
+		);
+		return null;
 	}
 
 	/** The session cookie with a fresh token for `person`, as `Set-Cookie` text. */
@@ -300,6 +333,11 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		noXResponseTime: true,
 	});
 
+	const signInWith: SignInMethod[] = [];
+	if (o.mail !== null) signInWith.push("code");
+	if (o.passwords) signInWith.push("password");
+	const limiters = createLimiters(o);
+
 	app.get("/health", () => ({ ok: true }));
 
 	app.get("/api/boot", async (req, _info, ctx): Promise<BootPayload> => {
@@ -314,6 +352,7 @@ export function createIdgate(options: IdgateOptions): Idgate {
 			languages: [...o.languages],
 			defaultLanguage: o.defaultLanguage,
 			messages,
+			signInWith: [...signInWith],
 			otp: {
 				codeLength: o.otp.codeLength,
 				resendCooldownSeconds: o.limits.otpRequestCooldownSeconds,
@@ -326,7 +365,9 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		};
 	});
 
-	registerCodeRoutes(app, { o, personByEmail, record, startSession });
+	const parts = { o, limiters, personByEmail, record, startSession };
+	if (o.mail !== null) registerCodeRoutes(app, parts);
+	if (o.passwords) registerPasswordRoutes(app, { ...parts, passwordHashByEmail });
 
 	// The site's other apps sign people out here too. There is no route for `GET`, which makes
 	// it a 405: following a link signs nobody out.
@@ -379,35 +420,44 @@ export function createIdgate(options: IdgateOptions): Idgate {
 	};
 }
 
-/** What signing in with a code needs of the instance. */
-interface CodeParts {
+/** What a way to sign in needs of the instance. */
+interface SignInParts {
 	o: ResolvedOptions;
+	limiters: Limiters;
 	personByEmail(email: string): Promise<Person | null>;
 	record(entry: AccessEntry): Promise<void>;
 	startSession(ctx: DeminoContext, identity: Identity): void;
 }
 
+/** What signing in with a password needs besides. */
+interface PasswordParts extends SignInParts {
+	passwordHashByEmail(email: string): Promise<string | null>;
+}
+
 /**
- * Signing in with a code sent by mail. Nothing outside this function knows about codes, so
- * another way to sign in would be another function like it, with the same parts.
+ * Reads the address of a body into `ctx.locals.email`. It looks at how the address is
+ * written, and says nothing about whose it is. The limits that count per address come after
+ * it.
  */
-function registerCodeRoutes(app: Demino, parts: CodeParts): void {
-	const { o, personByEmail, record, startSession } = parts;
+const validEmail: DeminoHandler = (_req, _info, ctx) => {
+	const email = normalizeEmail(stringField(ctx, "email") ?? "");
+	if (email === null) throw createHttpError(400, "invalid_email");
+	ctx.locals.email = email;
+};
+
+/**
+ * Signing in with a code sent by mail. Nothing outside this function knows about codes:
+ * another way to sign in is another function like it, with the same parts.
+ */
+function registerCodeRoutes(app: Demino, parts: SignInParts): void {
+	const { o, limiters, personByEmail, record, startSession } = parts;
 	const codes = createOtpStore({ ...o.otp, now: o.now });
-	const limiters = createLimiters(o);
 	const ownOrigin = requireOwnOrigin(o);
 	const codeCookie = o.cookieName + CODE_COOKIE_SUFFIX;
+	const method = "code";
 
 	const nonceOf = (req: Request): string | undefined =>
 		parseCookies(req.headers.get("cookie"))[codeCookie];
-
-	// It looks at how the address is written, and says nothing about whose it is. The limits
-	// that count per address come after it.
-	const validEmail: DeminoHandler = (_req, _info, ctx) => {
-		const email = normalizeEmail(stringField(ctx, "email") ?? "");
-		if (email === null) throw createHttpError(400, "invalid_email");
-		ctx.locals.email = email;
-	};
 
 	// The same work is done in the same order for every address, and nothing that is awaited
 	// depends on whether the address is a person's. So neither the answer nor its time tells.
@@ -459,7 +509,7 @@ function registerCodeRoutes(app: Demino, parts: CodeParts): void {
 				const person = await personByEmail(email);
 				if (person !== null) {
 					// Recorded first: there is no session without a record of it.
-					await record({ event: "login_ok", email, id: person.id, ip });
+					await record({ event: "login_ok", email, id: person.id, ip, method });
 					startSession(ctx, person);
 					removeCookie(ctx, codeCookie, codeCookieOptions(o));
 					return { ok: true, identity: person };
@@ -474,10 +524,66 @@ function registerCodeRoutes(app: Demino, parts: CodeParts): void {
 				event: "login_failed",
 				email: typed.slice(0, MAX_EMAIL_LENGTH),
 				ip,
+				method,
 				reason,
 			});
 			ctx.status = 401;
 			return { ok: false, attemptsRemaining };
+		},
+	);
+}
+
+/**
+ * Signing in with a password. Nothing outside this function knows about passwords, but for
+ * the identity source, which says what one is known by.
+ */
+function registerPasswordRoutes(app: Demino, parts: PasswordParts): void {
+	const { o, limiters, personByEmail, passwordHashByEmail, record, startSession } =
+		parts;
+	const passwords = createPasswordChecker();
+	const method = "password";
+
+	// A try is counted before the password is looked at. After that the same work is done in
+	// the same order for every address: both lookups, one hash and one record, whether the
+	// address is a person's, and whether the person has a password. So neither the answer nor
+	// its time tells.
+	app.post(
+		"/api/password/verify",
+		requireOwnOrigin(o),
+		jsonBody(),
+		limiters.passwordIp,
+		validEmail,
+		limiters.passwordEmail,
+		async (req, _info, ctx) => {
+			const email = ctx.locals.email as string;
+			const password = stringField(ctx, "password");
+			const ip = clientIp(req, ctx, o);
+
+			const [person, hash] = await Promise.all([
+				personByEmail(email),
+				passwordHashByEmail(email),
+			]);
+			let isRight: boolean;
+			try {
+				isRight = await passwords.check(password, hash);
+			} catch (err) {
+				if (!(err instanceof PasswordsBusyError)) throw err;
+				throw createHttpError(503, "passwords_busy");
+			}
+
+			if (person !== null && hash !== null && isRight) {
+				// Recorded first: there is no session without a record of it.
+				await record({ event: "login_ok", email, id: person.id, ip, method });
+				startSession(ctx, person);
+				return { ok: true, identity: person };
+			}
+
+			let reason = "mismatch";
+			if (person === null) reason = "unknown";
+			else if (hash === null) reason = "no_password";
+			await record({ event: "login_failed", email, ip, method, reason });
+			ctx.status = 401;
+			return { ok: false };
 		},
 	);
 }

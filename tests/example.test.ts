@@ -5,10 +5,13 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { parseEnv } from "node:util";
+import { EXAMPLE_PASSWORD } from "../example/password.ts";
 import { EXAMPLE_TOKEN } from "../example/token.ts";
 import { loadAgents } from "../src/agents-file.ts";
 import { DEFAULT_PORT, resolveEnvOptions } from "../src/env.ts";
 import { loadAllCustomMessages } from "../src/i18n/load.ts";
+import { verifyPassword } from "../src/passwords.ts";
+import { loadPasswords } from "../src/passwords-file.ts";
 import { loadPeople } from "../src/people-file.ts";
 import { MAX_THEME_CSS } from "../src/theme.ts";
 import { hashToken, isToken } from "../src/tokens.ts";
@@ -41,6 +44,20 @@ describe("example/config", () => {
 		assert.deepEqual(agent?.identity.groups, ["bots"]);
 		assert.ok(isToken(EXAMPLE_TOKEN));
 		assert.equal(agent?.tokenHash, hashToken(EXAMPLE_TOKEN));
+	});
+
+	test("has one password, which is the example's and Jana's", async () => {
+		const logger = createTestLogger();
+		const passwords = await loadPasswords(CONFIG_DIR, logger);
+		const people = await loadPeople(CONFIG_DIR, logger);
+		assert.deepEqual(logger.lines, []);
+		assert.equal(passwords.length, 1);
+		const [{ id, passwordHash } = { id: "", passwordHash: "" }] = passwords;
+		assert.equal(
+			people.find((person) => person.id === id)?.email,
+			"jana@example.com",
+		);
+		assert.equal(await verifyPassword(EXAMPLE_PASSWORD, passwordHash), true);
 	});
 
 	test("has the same texts in both languages", async () => {
@@ -90,6 +107,7 @@ test("example/dev.env is an environment that the server takes", async () => {
 	assert.equal(options.configDir, "example/config");
 	assert.equal(options.logDir, "tmp/dev-log");
 	assert.match(options.sessionSecret, /public/);
-	assert.equal(mail.kind, "log");
+	assert.equal(options.passwords, true);
+	assert.equal(mail?.kind, "log");
 	assert.equal(listen.port, DEFAULT_PORT);
 });

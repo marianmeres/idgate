@@ -42,7 +42,7 @@ export interface RateLimit {
 	perSeconds: number;
 }
 
-/** How often a code may be asked for and tried. */
+/** How often a code may be asked for and tried, and a password tried. */
 export interface LimitOptions {
 	/** Codes asked for, per e-mail address. Default 5 an hour. */
 	otpRequestPerEmail: RateLimit;
@@ -52,6 +52,10 @@ export interface LimitOptions {
 	otpRequestPerIp: RateLimit;
 	/** Codes tried, per client address. Default 30 an hour. */
 	otpVerifyPerIp: RateLimit;
+	/** Passwords tried, per e-mail address. Default 5 an hour. */
+	passwordPerEmail: RateLimit;
+	/** Passwords tried, per client address. Default 30 an hour. */
+	passwordPerIp: RateLimit;
 }
 
 /** What sends the code mail, and the address it comes from. */
@@ -60,7 +64,10 @@ export interface MailOptions {
 	from: string;
 }
 
-/** What a host gives to make an instance. Four of them are required. */
+/**
+ * What a host gives to make an instance. The first three are required, and so is a way to
+ * sign in: `mail`, `passwords`, or both.
+ */
 export interface IdgateOptions {
 	/**
 	 * Where people reach idgate, e.g. `"https://example.com/id"`. Its path is the mount path.
@@ -71,7 +78,16 @@ export interface IdgateOptions {
 	sessionSecret: string;
 	/** The directory of the deployment's own files: identities, look and texts. */
 	configDir: string;
-	mail: MailOptions;
+	/**
+	 * What people get their codes through. Default: none, and nobody signs in with a code,
+	 * so `passwords` has to be on.
+	 */
+	mail?: MailOptions | null;
+	/**
+	 * Whether a person may sign in with a password, when they have one. Default `false`.
+	 * With `mail` as well, a person chooses between the two.
+	 */
+	passwords?: boolean;
 	/** Who exists. Default: the files of `configDir`. */
 	identities?: IdentitySource;
 	/** Where the access log's files go: not `configDir`, nor inside it. Default: no files. */
@@ -127,7 +143,9 @@ export interface ResolvedOptions {
 	publicUrl: string;
 	sessionSecret: string;
 	configDir: string;
-	mail: MailOptions;
+	/** As given, or `null` for no codes by mail. */
+	mail: MailOptions | null;
+	passwords: boolean;
 	/** As given, or `null` for the files of `configDir`. */
 	identities: IdentitySource | null;
 	/** `null` for no files. */
@@ -192,6 +210,8 @@ const DEFAULT_LIMITS: LimitOptions = {
 	otpRequestCooldownSeconds: 30,
 	otpRequestPerIp: { max: 20, perSeconds: HOUR },
 	otpVerifyPerIp: { max: 30, perSeconds: HOUR },
+	passwordPerEmail: { max: 5, perSeconds: HOUR },
+	passwordPerIp: { max: 30, perSeconds: HOUR },
 };
 
 /** A language's code, e.g. `en` or `pt-BR`. It becomes a file's name, so it holds no path. */
@@ -235,13 +255,23 @@ export function resolveOptions(input: IdgateOptions): ResolvedOptions {
 		input.languages,
 		input.defaultLanguage,
 	);
+	const mail = resolveMail(input.mail);
+	const passwords = resolvePasswords(input.passwords);
+	if (mail === null && !passwords) {
+		throw fail(
+			"mail",
+			'is required unless "passwords" is on, or nobody could sign in: ' +
+				"{ transport, from }",
+		);
+	}
 
 	return {
 		publicUrl: input.publicUrl,
 		sessionSecret: resolveSessionSecret(input.sessionSecret),
 		configDir,
-		mail: resolveMail(input.mail),
-		identities: resolveIdentities(input.identities),
+		mail,
+		passwords,
+		identities: resolveIdentities(input.identities, passwords),
 		logDir: resolveLogDir(input.logDir, configDir),
 		onAccess: resolveOnAccess(input.onAccess),
 		languages,
@@ -402,9 +432,10 @@ function resolveLogDir(input: unknown, configDir: string): string | null {
 	return logDir;
 }
 
-function resolveMail(input: unknown): MailOptions {
-	if (input === null || typeof input !== "object") {
-		throw fail("mail", "is required: { transport, from }");
+function resolveMail(input: unknown): MailOptions | null {
+	if (input === undefined || input === null) return null;
+	if (typeof input !== "object") {
+		throw fail("mail", "must be { transport, from }");
 	}
 	const { transport, from } = input as Partial<MailOptions>;
 	if (
@@ -420,11 +451,26 @@ function resolveMail(input: unknown): MailOptions {
 	return { transport, from };
 }
 
-function resolveIdentities(input: unknown): IdentitySource | null {
+function resolvePasswords(input: unknown): boolean {
+	if (input === undefined) return false;
+	if (typeof input !== "boolean") {
+		throw fail("passwords", `must be true or false, got ${show(input)}`);
+	}
+	return input;
+}
+
+/** A source that could not say what a password is known by would let nobody in with one. */
+function resolveIdentities(input: unknown, passwords: boolean): IdentitySource | null {
 	if (input === undefined || input === null) return null;
-	const { byEmail, byId } = input as Record<string, unknown>;
+	const { byEmail, byId, passwordHashByEmail } = input as Record<string, unknown>;
 	if (typeof byEmail !== "function" || typeof byId !== "function") {
 		throw fail("identities", "must be a source with byEmail() and byId() methods");
+	}
+	if (passwords && typeof passwordHashByEmail !== "function") {
+		throw fail(
+			"identities",
+			'must have a passwordHashByEmail() method when "passwords" is on',
+		);
 	}
 	return input as IdentitySource;
 }
@@ -636,6 +682,8 @@ function resolveLimits(input: unknown): LimitOptions {
 	integer("limits.otpRequestCooldownSeconds", limits.otpRequestCooldownSeconds, 0);
 	rateLimit("limits.otpRequestPerIp", limits.otpRequestPerIp);
 	rateLimit("limits.otpVerifyPerIp", limits.otpVerifyPerIp);
+	rateLimit("limits.passwordPerEmail", limits.passwordPerEmail);
+	rateLimit("limits.passwordPerIp", limits.passwordPerIp);
 	return limits;
 }
 

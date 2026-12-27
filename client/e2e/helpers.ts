@@ -11,6 +11,7 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 import { messagesFor } from "../../src/i18n/catalogs.ts";
 import type { Messages, TranslateFn } from "../../src/i18n/core.ts";
 import { createT } from "../../src/i18n/core.ts";
+import type { BootPayload } from "../src/lib/types.ts";
 import { configDir, mailFile } from "./instance.ts";
 
 export { expect };
@@ -95,6 +96,23 @@ export function editPeople(change: (csv: string) => string): void {
 export function textsOf(lang: string): TranslateFn {
 	const own = readFileSync(join(configDir(), "lang", `${lang}.json`), "utf8");
 	return createT(lang, messagesFor(lang, JSON.parse(own) as Messages));
+}
+
+/**
+ * Answers `api/boot` as the server does, with `changes`, from the next time the page asks. That
+ * is for what the one site of a run cannot be at once, such as an instance without mail.
+ */
+export async function changeBoot(
+	page: Page,
+	changes: Partial<BootPayload>,
+): Promise<void> {
+	await page.route("**/api/boot*", async (route) => {
+		const response = await route.fetch();
+		await route.fulfill({
+			response,
+			json: { ...(await response.json()), ...changes },
+		});
+	});
 }
 
 /** A mail as the site handed it over. */
