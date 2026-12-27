@@ -9,9 +9,12 @@
  * | `POST /api/otp/request` | Asks for a code |
  * | `POST /api/otp/verify` | Signs in with a code |
  * | `POST /api/logout`, and `OPTIONS` | Signs out in this browser, also from the site's other origins |
+ * | `GET /api/whoami`, and `OPTIONS` | Tells an app whom a request belongs to |
  *
- * These are the page's own routes, and they look at the cookie only: an `Authorization`
- * header means nothing to them.
+ * `api/whoami` is for the apps of the site, and takes an agent's token as well as a person's
+ * cookie. {@link Idgate.kit} gives the same answer without HTTP. The routes above it are the
+ * page's own, and they look at the cookie only: an `Authorization` header means nothing to
+ * them.
  *
  * Every JSON answer is `no-store`, and every error is `{ "error": "<text>" }`. An error that
  * was not raised on purpose, such as a file that cannot be written, gives the text of its
@@ -31,7 +34,7 @@ import type {
 	DeminoResponseHook,
 } from "@marianmeres/demino";
 import { cors, demino, parseCookies, serializeCookie } from "@marianmeres/demino";
-import { createHttpError, getErrorMessage } from "@marianmeres/http-utils";
+import { createHttpError, getErrorMessage, HTTP_ERROR } from "@marianmeres/http-utils";
 import type { SendOptions } from "@marianmeres/send-email";
 import type { AccessEntry } from "./access-log.ts";
 import { createAccessLog } from "./access-log.ts";
@@ -47,7 +50,8 @@ import {
 import { loadAllCustomMessages } from "./i18n/load.ts";
 import type { IdentitySource } from "./identity.ts";
 import { isIdentityId, MAX_EMAIL_LENGTH, normalizeEmail } from "./identity.ts";
-import type { Identity } from "./kit.ts";
+import type { Credentials, Identity, IdentityAnswer, IdentityKit } from "./kit.ts";
+import { CONTRACT_VERSION, credentialsOf, IdentityUnavailableError } from "./kit.ts";
 import { buildOtpMail, sendMail } from "./mail.ts";
 import type { IdgateOptions, ResolvedOptions } from "./options.ts";
 import { resolveOptions } from "./options.ts";
@@ -62,6 +66,7 @@ import {
 	shouldRenew,
 	verifySessionToken,
 } from "./session.ts";
+import { bearerToken, hashToken, isToken } from "./tokens.ts";
 import { VERSION } from "./version.ts";
 
 /** One instance, as {@link createIdgate} makes it. */
@@ -71,6 +76,11 @@ export interface Idgate {
 	options: ResolvedOptions;
 	/** The option, or the source over the files of `configDir`. */
 	identities: IdentitySource;
+	/**
+	 * Tells an app in the same process whom a request belongs to, as `GET /api/whoami` tells
+	 * one that asks over HTTP. It makes no request, and works whether or not `app` is served.
+	 */
+	kit: IdentityKit;
 	/**
 	 * Creates `logDir` when it is missing, and checks that the access log can be written in
 	 * it. Does nothing without a `logDir`. Call it before the app is served: with a log that
@@ -106,6 +116,12 @@ export interface BootPayload {
 interface Person extends Identity {
 	kind: "person";
 	email: string;
+}
+
+/** The kind that shows an access token, and has no session. */
+interface Agent extends Identity {
+	kind: "agent";
+	email: null;
 }
 
 /** Whom a `Cookie` header belongs to, and the `Set-Cookie` values its answer has to carry. */
@@ -202,6 +218,54 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		return { identity, setCookies: isDue ? [sessionCookie(identity, nowMs)] : [] };
 	}
 
+	/** The agent whose access token this is. The source is asked with its hash only. */
+	function agentByToken(token: string): Promise<Agent | null> {
+		return askIdentities(
+			async () => (await identities.byTokenHash?.(hashToken(token))) ?? null,
+			isAgent,
+		);
+	}
+
+	/**
+	 * Whom a request with these credentials belongs to. Both `api/whoami` and the kit answer
+	 * with this and add nothing of their own, so they cannot come to differ.
+	 *
+	 * A bearer token goes first, and alone decides. When it is nobody's the cookie is not
+	 * looked at, so that a request which shows a token is never taken for the person whose
+	 * cookie came with it, and never renews that person's session.
+	 */
+	async function whoIs(
+		credentials: Credentials,
+	): Promise<Pick<IdentityAnswer, "identity" | "setCookies">> {
+		const token = bearerToken(credentials.authorization);
+		if (token === null) return await sessionIdentity(credentials.cookie, true);
+		const identity = isToken(token) ? await agentByToken(token) : null;
+		// Without the token, which may be a good one that was cut short or mistyped.
+		if (identity === null)
+			o.logger.debug("A request has a bearer token that is nobody's");
+		return { identity, setCookies: [] };
+	}
+
+	/** The two addresses of every answer. They are for browsers, so they are public ones. */
+	const addresses = { loginUrl: o.pageUrl, logoutUrl: `${o.pageUrl}api/logout` };
+
+	const kit: IdentityKit = {
+		async ask(from) {
+			try {
+				const { identity, setCookies } = await whoIs(credentialsOf(from));
+				// A copy, as an answer over HTTP is one: `groups` may be the source's own array.
+				return { identity: structuredClone(identity), ...addresses, setCookies };
+			} catch (err) {
+				// The 503 is `askIdentities` speaking. What the source threw is its cause.
+				const cause =
+					err instanceof HTTP_ERROR.ServiceUnavailable ? err.cause : err;
+				throw new IdentityUnavailableError("idgate cannot tell who is calling", {
+					cause,
+				});
+			}
+		},
+	};
+
 	/**
 	 * Starts a session for a person, however they proved who they are. The caller has recorded
 	 * the sign-in by now. Only a person has a session, so anything else is an error here.
@@ -282,12 +346,24 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		return { ok: true };
 	});
 
+	// Not recorded and not limited: an app asks on every request of its own.
+	const whoamiCors = siteCors(o, "GET");
+	app.options("/api/whoami", whoamiCors);
+	app.get("/api/whoami", whoamiCors, async (req, _info, ctx) => {
+		// Set before anything can fail, so that an error's answer has it too.
+		ctx.headers.set("cache-control", "private, no-store");
+		const { identity, setCookies } = await whoIs(credentialsOf(req));
+		for (const cookie of setCookies) ctx.headers.append("set-cookie", cookie);
+		return { contract: CONTRACT_VERSION, identity, ...addresses };
+	});
+
 	accessLog.start();
 
 	return {
 		app,
 		options: o,
 		identities,
+		kit,
 		checkWritable: () => accessLog.checkWritable(),
 		async close() {
 			accessLog.stop();
@@ -428,6 +504,12 @@ function isPerson(identity: Identity): identity is Person {
 		identity.kind === "person" &&
 		typeof identity.email === "string" &&
 		isIdentityId(identity.id)
+	);
+}
+
+function isAgent(identity: Identity): identity is Agent {
+	return (
+		identity.kind === "agent" && identity.email === null && isIdentityId(identity.id)
 	);
 }
 

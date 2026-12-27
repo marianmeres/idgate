@@ -17,7 +17,13 @@ export { ENV_VARIABLES, resolveEnvOptions } from "./env.ts";
 export { createFileIdentities } from "./file-identities.ts";
 export type { IdentitySource } from "./identity.ts";
 export { normalizeEmail } from "./identity.ts";
-export type { Identity } from "./kit.ts";
+export type {
+	Credentials,
+	Identity,
+	IdentityAnswer,
+	IdentityKit,
+} from "./kit.ts";
+export { CONTRACT_VERSION, IdentityUnavailableError } from "./kit.ts";
 export type { IdgateLogger, IdgateOptions, ResolvedOptions } from "./options.ts";
 export { ConfigError, resolveOptions } from "./options.ts";
 export { loadPeople } from "./people-file.ts";

@@ -14,9 +14,11 @@ import type { AccessRecord } from "../src/access-log.ts";
 import { AGENTS_FILE } from "../src/agents-file.ts";
 import type { Idgate } from "../src/app.ts";
 import { createIdgate } from "../src/app.ts";
+import type { IdentitySource } from "../src/identity.ts";
 import type { Identity } from "../src/kit.ts";
 import type { IdgateLogger, IdgateOptions, LimitOptions } from "../src/options.ts";
 import { PEOPLE_FILE } from "../src/people-file.ts";
+import { hashToken } from "../src/tokens.ts";
 
 /** Where the clock of every test instance starts: 2026-12-18 12:00 UTC. */
 export const START_MS = Date.UTC(2026, 11, 18, 12, 0, 0);
@@ -37,11 +39,37 @@ export const PETER: Identity & { email: string } = {
 	groups: [],
 };
 
+/** An agent, as idgate describes the one of {@link agentsFile}. */
+export const BOT: Identity = {
+	id: "a-deploy",
+	kind: "agent",
+	email: null,
+	name: "Deploy bot",
+	groups: ["ops"],
+};
+
+/** An agents file with {@link BOT} in it, whose access token is `token`. */
+export function agentsFile(token: string): string {
+	return `id;name;groups;token_hash\na-deploy;Deploy bot;ops;${hashToken(token)}\n`;
+}
+
 /** The people file of a test instance, unless the test gives its own. */
 export const DEFAULT_PEOPLE = `id;email;name;groups
 m-jana;jana@example.com;Jana Nová;board
 m-peter;peter@example.com;Peter;
 `;
+
+/** A source over a list, whose lookups a test may replace. */
+export function sourceOf(
+	identities: Identity[],
+	overrides: Partial<IdentitySource> = {},
+): IdentitySource {
+	return {
+		byEmail: async (email) => identities.find((i) => i.email === email) ?? null,
+		byId: async (id) => identities.find((i) => i.id === id) ?? null,
+		...overrides,
+	};
+}
 
 /** Where a test's request comes from, unless it says otherwise. */
 export const TEST_IP = "198.51.100.10";

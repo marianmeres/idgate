@@ -5,7 +5,6 @@ import { describe, test } from "node:test";
 import type { AccessRecord } from "../src/access-log.ts";
 import { AGENTS_FILE } from "../src/agents-file.ts";
 import type { BootPayload } from "../src/app.ts";
-import type { IdentitySource } from "../src/identity.ts";
 import type { Identity } from "../src/kit.ts";
 import { ConfigError } from "../src/options.ts";
 import { PEOPLE_FILE } from "../src/people-file.ts";
@@ -24,6 +23,7 @@ import {
 	START_MS,
 	setCookies,
 	signInAs,
+	sourceOf,
 	TEST_IP,
 	waitFor,
 	withTestIdgate,
@@ -82,18 +82,6 @@ function untimed(records: AccessRecord[]): Omit<AccessRecord, "time">[] {
 		assert.equal(time, new Date(START_MS).toISOString());
 		return entry;
 	});
-}
-
-/** A source over a list, whose lookups a test may replace. */
-function sourceOf(
-	identities: Identity[],
-	overrides: Partial<IdentitySource> = {},
-): IdentitySource {
-	return {
-		byEmail: async (email) => identities.find((i) => i.email === email) ?? null,
-		byId: async (id) => identities.find((i) => i.id === id) ?? null,
-		...overrides,
-	};
 }
 
 function fails(): never {
