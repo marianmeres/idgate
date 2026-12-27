@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import type { Logger } from "@marianmeres/clog";
 import { createClog } from "@marianmeres/clog";
 import type { EmailTransport } from "@marianmeres/send-email";
+import type { IdentitySource } from "./identity.ts";
 
 /**
  * What idgate logs through: four methods of a `@marianmeres/clog` logger, where `log` is
@@ -71,7 +72,7 @@ export interface IdgateOptions {
 	configDir: string;
 	mail: MailOptions;
 	/** Who exists. Default: the files of `configDir`. */
-	identities?: unknown;
+	identities?: IdentitySource;
 	/** Where the access log's files go: not `configDir`, nor inside it. Default: no files. */
 	logDir?: string | null;
 	/** Is handed every record of the access log, and awaited. Default: none. */
@@ -127,7 +128,7 @@ export interface ResolvedOptions {
 	configDir: string;
 	mail: MailOptions;
 	/** As given, or `null` for the files of `configDir`. */
-	identities: unknown;
+	identities: IdentitySource | null;
 	/** `null` for no files. */
 	logDir: string | null;
 	/** As given, or `null` for none. */
@@ -406,13 +407,13 @@ function resolveMail(input: unknown): MailOptions {
 	return { transport, from };
 }
 
-function resolveIdentities(input: unknown): unknown {
+function resolveIdentities(input: unknown): IdentitySource | null {
 	if (input === undefined || input === null) return null;
 	const { byEmail, byId } = input as Record<string, unknown>;
 	if (typeof byEmail !== "function" || typeof byId !== "function") {
 		throw fail("identities", "must be a source with byEmail() and byId() methods");
 	}
-	return input;
+	return input as IdentitySource;
 }
 
 function resolveOnAccess(input: unknown): ResolvedOptions["onAccess"] {

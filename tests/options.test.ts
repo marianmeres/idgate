@@ -270,7 +270,7 @@ describe("defaults", () => {
 		assert.equal(resolved({ cookieDomain: null }).cookieDomain, null);
 		assert.equal(resolved({ clientIpHeader: null }).clientIpHeader, null);
 		assert.equal(resolved({ onAccess: null as never }).onAccess, null);
-		assert.equal(resolved({ identities: null }).identities, null);
+		assert.equal(resolved({ identities: null as never }).identities, null);
 	});
 
 	test("the main site is a web address, as URL writes it", () => {
@@ -461,8 +461,8 @@ describe("refused settings", () => {
 	});
 
 	test("an identity source without its two lookups", () => {
-		refuses({ identities: "people.csv" }, "identities");
-		refuses({ identities: { byId: async () => null } }, "identities");
+		refuses({ identities: "people.csv" as never }, "identities");
+		refuses({ identities: { byId: async () => null } as never }, "identities");
 	});
 
 	test("a list of languages that is empty, or holds a wrong or a repeated code", () => {
