@@ -1,0 +1,62 @@
+# One idgate on a host, in a directory of its own with
+#
+#     docker-compose.yaml
+#     .env                   made from `.env.example`
+#     scripts/deploy.sh      starts the version that `.env` names
+#     config/                people.csv, agents.csv, the look and the texts: see `example/config`
+#     log/                   the access log; writable for uid 1000
+#
+# There is no database service here, and no network to reach one, on purpose: idgate stores
+# nothing but its access log. Who exists is in `config/`, and a session is in its cookie.
+#
+# Never scale the service. The codes that wait to be typed in and the counts of the limits are
+# in the memory of the one container: a second one would not know a code that the first one
+# sent, and would count from zero.
+#
+# An app of the site that runs in a compose project of its own cannot reach idgate through the
+# host's loopback. It joins the network below instead:
+#
+#     services:
+#       app:
+#         networks: [default, idgate]
+#     networks:
+#       idgate:
+#         external: true
+#
+# Its server then asks idgate at `http://idgate:21499`, with the path of `PUBLIC_URL` after it.
+
+services:
+  app:
+    image: "${APP_IMAGE:?set it in .env}:${APP_IMAGE_TAG:?set it in .env to the version to run}"
+    # all of it, so a variable of `.env.example` needs no second mention here
+    env_file: .env
+    environment:
+      PUBLIC_URL: "${PUBLIC_URL:?set it in .env to the address that people open}"
+      SESSION_SECRET: "${SESSION_SECRET:?set it in .env, from openssl rand -hex 32}"
+      # The image has the same values. They are repeated to win over `.env`, because the port
+      # and the directories below depend on them.
+      HOST: "0.0.0.0"
+      PORT: "21499"
+      CONFIG_DIR: "/config"
+      LOG_DIR: "/log"
+    # loopback only: a reverse proxy on the host is what others reach
+    ports:
+      - "127.0.0.1:${APP_PORT:-21499}:21499"
+    # The files of `config/` are read whenever they are needed, so an edit takes no restart.
+    volumes:
+      - "./config:/config:ro"
+      - "./log:/log"
+    networks:
+      identity:
+        aliases: ["${IDENTITY_HOST:-idgate}"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# This project makes it. The name has no project in front, so that others can join it.
+networks:
+  identity:
+    name: "${IDENTITY_NETWORK:-idgate}"

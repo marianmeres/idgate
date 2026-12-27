@@ -30,8 +30,15 @@ dist/            `tsc -p tsconfig.build.json` output, and in `dist/client/` the 
                  gitignored; published
 docs/            longer-form docs, per domain when they appear; published too, so nothing goes
                  here that is not for whoever installs the package
-scripts/         `smoke-npm.ts`: packs the package, installs it outside the repository and uses
-                 it. It needs the npm registry, so it is not in `ci`: `pnpm run smoke:npm`
+scripts/         two checks that are not in `ci`. `smoke-npm.ts` packs the package, installs it
+                 outside the repository and uses it: `pnpm run smoke:npm`, which needs the npm
+                 registry. `smoke-image.sh` does the same for the image, which `build-image.sh`
+                 builds: `pnpm run smoke:image`, which needs Docker. `deploy.sh` runs on a host,
+                 next to the compose file
+Dockerfile, docker-compose.yaml, .env.example
+                 the image, made from a `dist/` that is built before, and one deployment of it.
+                 A new environment variable goes into `.env.example` too:
+                 `tests/deployment.test.ts`
 tmp/             scratch, gitignored
 ```
 
@@ -58,8 +65,8 @@ tmp/             scratch, gitignored
    and puts it back after the test.
 5. **Publishing** — `dist` and `docs` (`files`), `exports` with `types` first. What each entry
    exports is pinned by `tests/package.test.ts`. After a change to the entries, `files`, the
-   dependencies or the build, run `pnpm run smoke:npm`. Releasing is a human action:
-   `pnpm run rp` / `rpm` (patch / minor), or
+   dependencies or the build, run `pnpm run smoke:npm` and `pnpm run smoke:image`. Releasing
+   is a human action: `pnpm run rp` / `rpm` (patch / minor), or
    `pnpm run release major --before-push "pnpm run publish:npm"`. `release`
    (`@marianmeres/release` via npx) runs `version:check` and `ci` before it writes anything
    (`--before-bump`), gives `client/package.json` the new version with `version:sync`

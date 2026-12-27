@@ -29,6 +29,8 @@ TypeScript that Node runs directly; `dist/` is built only for publishing.
 | `pnpm run build`                    | `tsc -p tsconfig.build.json` → `dist/`, then `build:client`          |
 | `pnpm run build:client`             | Vite: `client/` → `dist/client/`                                     |
 | `pnpm run smoke:npm`                | packs the package, installs it elsewhere and uses it, see below      |
+| `pnpm run smoke:image`              | builds the image, deploys it here and uses it, see below             |
+| `sh scripts/build-image.sh [tag]`   | builds `dist/` and the image `idgate:<tag>`, by default `dev`        |
 | `pnpm run version:check`            | whether `client/` has the version of the package                     |
 | `pnpm run release`                  | `ci`, then bump, commit, tag, push (`@marianmeres/release` via npx)  |
 | `pnpm run rp` / `pnpm run rpm`      | patch / minor release: `ci`, bump, tag, build and publish, then push |
@@ -49,6 +51,10 @@ pnpm --filter idgate-client exec playwright install chromium
 
 `pnpm run smoke:npm` is not a part of `ci`, because npm fetches the dependencies from its
 registry. Run it before a release. It publishes nothing.
+
+`pnpm run smoke:image` is not a part of it either, because it needs the Docker daemon, and the
+network for the base image. It pushes nothing, and removes the containers, the network and the
+image that it made.
 
 ## License
 
