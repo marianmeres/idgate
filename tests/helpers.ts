@@ -20,6 +20,9 @@ import type { IdgateLogger, IdgateOptions, LimitOptions } from "../src/options.t
 import { PEOPLE_FILE } from "../src/people-file.ts";
 import { hashToken } from "../src/tokens.ts";
 
+/** Stands in for the built page: `index.html`, `favicon.svg` and one file of `assets/`. */
+export const CLIENT_DIR = join(import.meta.dirname, "fixtures/client");
+
 /** Where the clock of every test instance starts: 2026-12-18 12:00 UTC. */
 export const START_MS = Date.UTC(2026, 11, 18, 12, 0, 0);
 
@@ -232,6 +235,7 @@ export async function createTestIdgate(input: TestIdgateInput = {}): Promise<Tes
 			configDir: dirs.config,
 			logDir: dirs.log,
 			mail: { transport, from: "idgate@example.com" },
+			clientDir: CLIENT_DIR,
 			now: clock.now,
 			logger,
 			...input.options,

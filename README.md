@@ -17,7 +17,7 @@ TypeScript that Node runs directly; `dist/` is built only for publishing.
 | ----------------------------------- | -------------------------------------------------------------------- |
 | `pnpm install`                      | installs the dev tooling                                             |
 | `pnpm test` / `pnpm run test:watch` | `node --test` over `tests/**/*.test.ts`                              |
-| `pnpm run typecheck`                | `tsc --noEmit` over `src` and `tests`                                |
+| `pnpm run typecheck`                | `tsc --noEmit` over `src`, `tests` and `example`                     |
 | `pnpm run lint`                     | `biome check .` — format, lint and import order, read-only           |
 | `pnpm run format`                   | `biome check --write .` — fixes all of the above                     |
 | `pnpm run ci`                       | typecheck + lint + test, what CI runs                                |

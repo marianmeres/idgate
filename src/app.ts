@@ -10,6 +10,8 @@
  * | `POST /api/otp/verify` | Signs in with a code |
  * | `POST /api/logout`, and `OPTIONS` | Signs out in this browser, also from the site's other origins |
  * | `GET /api/whoami`, and `OPTIONS` | Tells an app whom a request belongs to |
+ * | `GET /theme.css` | The look of the page |
+ * | `GET /`, and the files it loads | The page: see `client-assets.ts` |
  *
  * `api/whoami` is for the apps of the site, and takes an agent's token as well as a person's
  * cookie. {@link Idgate.kit} gives the same answer without HTTP. The routes above it are the
@@ -38,6 +40,7 @@ import { createHttpError, getErrorMessage, HTTP_ERROR } from "@marianmeres/http-
 import type { SendOptions } from "@marianmeres/send-email";
 import type { AccessEntry } from "./access-log.ts";
 import { createAccessLog } from "./access-log.ts";
+import { PUBLIC_DIR, registerClientRoutes } from "./client-assets.ts";
 import { createFileIdentities } from "./file-identities.ts";
 import {
 	clientIp,
@@ -66,6 +69,7 @@ import {
 	shouldRenew,
 	verifySessionToken,
 } from "./session.ts";
+import { readBundledTheme, registerThemeRoute } from "./theme.ts";
 import { bearerToken, hashToken, isToken } from "./tokens.ts";
 import { VERSION } from "./version.ts";
 
@@ -130,8 +134,7 @@ interface SessionAnswer {
 	setCookies: string[];
 }
 
-/** The deployment's own files that any visitor may fetch, inside `configDir`. */
-const PUBLIC_DIR = "public";
+/** The deployment's logo, inside the public part of `configDir`. */
 const LOGO_FILE = "logo.svg";
 const DARK_LOGO_FILE = "logo-dark.svg";
 
@@ -145,6 +148,7 @@ const DARK_LOGO_FILE = "logo-dark.svg";
  */
 export function createIdgate(options: IdgateOptions): Idgate {
 	const o = resolveOptions(options);
+	const bundledTheme = readBundledTheme(o.theme);
 	const identities =
 		o.identities ??
 		createFileIdentities({ configDir: o.configDir, logger: o.logger });
@@ -356,6 +360,10 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		for (const cookie of setCookies) ctx.headers.append("set-cookie", cookie);
 		return { contract: CONTRACT_VERSION, identity, ...addresses };
 	});
+
+	registerThemeRoute(app, o, bundledTheme);
+	// Last, because the first route that matches a path answers it.
+	registerClientRoutes(app, o);
 
 	accessLog.start();
 

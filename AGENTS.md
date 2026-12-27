@@ -12,8 +12,12 @@
 src/index.ts     the main entry point (package.json "exports"); re-exports the modules
 src/kit.ts       the entry point "./kit", for an app that asks idgate; imports nothing
 src/demino.ts    the entry point "./demino", middleware for an app on demino; imports types only
+src/main.ts      the program: an instance out of the environment; `healthcheck.ts` is its check.
+                 No other module reads the environment
 src/             library source, run by Node straight from `.ts`
 tests/           `node:test` suites (`*.test.ts`), import from `../src/*.ts`, never from dist
+example/         a deployment to try things on: `pnpm run dev`. Its people are made up, and its
+                 secret and its one access token are public
 dist/            `tsc -p tsconfig.build.json` output; gitignored; the only thing published
 docs/            longer-form docs, per domain when they appear
 tmp/             scratch, gitignored

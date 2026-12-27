@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+	<title>Example club</title>
+	<path d="M10 56V30a22 22 0 0 1 44 0v26" fill="none" stroke="#bfdbfe" stroke-width="6" stroke-linecap="round" />
+	<path d="M4 56h56" stroke="#bfdbfe" stroke-width="6" stroke-linecap="round" />
+	<circle cx="32" cy="34" r="6" fill="#fbbf24" />
+	<path d="M32 38v10" stroke="#fbbf24" stroke-width="5" stroke-linecap="round" />
+</svg>

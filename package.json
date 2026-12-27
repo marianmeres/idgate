@@ -40,6 +40,8 @@
   "homepage": "https://github.com/marianmeres/idgate#readme",
   "keywords": [],
   "scripts": {
+    "dev": "node --watch --env-file=example/dev.env src/main.ts",
+    "start": "node --env-file-if-exists=.env dist/main.js",
     "build": "pnpm run clean && tsc -p tsconfig.build.json",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit",

@@ -1025,7 +1025,7 @@ describe("every JSON answer", () => {
 					[400, await send(request, {}, "{")],
 					[401, await t.post("/api/otp/verify", {})],
 					[403, await send(request, { origin: APP_ORIGIN })],
-					[404, await t.fetch("/")],
+					[404, await t.fetch("/nothing.js")],
 					[404, await t.fetch("/api/nothing")],
 					[405, await t.fetch(request)],
 					[413, await send(request, {}, `"${"x".repeat(16 * 1024)}"`)],

@@ -1,0 +1,12 @@
+/*
+ * The deployment's own CSS. It comes after the bundled theme, so what is set here wins.
+ *
+ * A theme sets its tokens twice: on `:root`, and on `:root.dark` for the dark scheme. To
+ * change one in both, set it in both.
+ */
+:root {
+	--stuic-color-primary: #1d4ed8;
+}
+:root.dark {
+	--stuic-color-primary: #93c5fd;
+}

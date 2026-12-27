@@ -2,9 +2,9 @@
  * `@marianmeres/idgate`: sign-in for a closed group of people and agents, shared by every app
  * of one site.
  *
- * {@link createIdgate} makes an instance out of options. Beside it are the parts a host may
- * want on their own: the options and the environment they can come from, the default identity
- * source and its two files, and the access tokens.
+ * {@link createIdgate} makes an instance out of options, and {@link startServer} serves one.
+ * Beside them are the parts a host may want on their own: the options and the environment they
+ * can come from, the default identity source and its two files, and the access tokens.
  *
  * @module
  */
@@ -24,6 +24,8 @@ export type {
 	IdentityKit,
 } from "./kit.ts";
 export { CONTRACT_VERSION, IdentityUnavailableError } from "./kit.ts";
+export type { IdgateServer, ListenOptions } from "./main.ts";
+export { startServer } from "./main.ts";
 export type { IdgateLogger, IdgateOptions, ResolvedOptions } from "./options.ts";
 export { ConfigError, resolveOptions } from "./options.ts";
 export { loadPeople } from "./people-file.ts";
