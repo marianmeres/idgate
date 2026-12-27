@@ -9,7 +9,8 @@ idgate says who somebody is. It never says what they may do: that is each app's 
 
 An app needs one setting, the **identity URL**: how its server reaches idgate, with the path
 idgate is mounted at, for example `http://127.0.0.1:21499/id`. It need not be the address that
-people use. An app and idgate share no secret.
+people use: [which one it is](./deploy.md#the-identity-url-of-an-app) depends on where the app
+runs. An app and idgate share no secret.
 
 ## The question and the answer
 
@@ -73,7 +74,7 @@ An agent looks like this:
 	"id": "a-example-bot",
 	"kind": "agent",
 	"email": null,
-	"name": "example-bot",
+	"name": "Example bot",
 	"groups": ["bots"]
 }
 ```
@@ -159,7 +160,8 @@ An agent does not sign out. Its token works until it is taken back in idgate.
 
 An app under idgate's own origin, such as `https://example.com/docs/` beside
 `https://example.com/id/`, needs nothing more. For an app on another host, such as
-`https://app.example.com`, idgate's operator sets two things:
+`https://app.example.com`, idgate's operator
+[sets two things](./deploy.md#apps-on-other-hosts-of-the-site):
 
 | Setting          | Example                   | Without it                                                                                   |
 | ---------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
@@ -202,7 +204,7 @@ What keeps the apps of a site independent of each other:
 3. **An app can forget an identity by its id.** When somebody leaves, it can find and remove, or
    make anonymous, all that it keeps under that id.
 4. **An app has no sign-in of its own.** In a site it asks the site's idgate. An app that has to
-   work alone runs idgate inside its own server, and asks it the same question.
+   work alone runs [idgate inside its own server](./embedding.md), and asks it the same question.
 
 ## With curl
 
@@ -321,5 +323,10 @@ export async function leave(): Promise<void> {
 }
 ```
 
-An app that runs idgate inside its own server asks it through the same interface, `IdentityKit`,
-without HTTP: `createIdgate(options).kit`. For the same credentials it gives the same answer.
+An app that runs [idgate inside its own server](./embedding.md) asks it through the same interface,
+`IdentityKit`, without HTTP: `createIdgate(options).kit`. For the same credentials it gives the same
+answer.
+
+An app on demino does not need to write a function such as `handle`.
+[`@marianmeres/idgate/demino`](./api.md#marianmeresidgatedemino) has middleware that asks, passes the
+cookies on, and answers `503`, `401` and `403`.

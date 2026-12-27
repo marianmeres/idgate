@@ -6,6 +6,47 @@
   The page: Svelte 5, Vite, Tailwind 4, `@marianmeres/stuic`, Playwright.
 - **Install**: `pnpm install` | **Test**: `pnpm test` | **Check all**: `pnpm run ci` |
   **Build**: `pnpm run build`
+- **What it is for**: [README.md](./README.md). This file is for whoever works on it.
+
+## Commands
+
+The source is TypeScript that Node runs directly; `dist/` is built only for publishing.
+
+| Command                             | Does                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `pnpm install`                      | installs the dev tooling, and what the page is built with            |
+| `pnpm run dev`                      | the server over `example/`, and again after every edit               |
+| `pnpm run dev:client`               | the page's dev server, see below                                     |
+| `pnpm run example`                  | builds the page, then idgate and two apps that use it, on one site   |
+| `pnpm run new-token`                | prints a new access token and its hash                               |
+| `pnpm test` / `pnpm run test:watch` | `node --test` over `tests/**/*.test.ts`                              |
+| `pnpm run test:e2e`                 | `build:client`, then the page in a browser: `client/e2e/`            |
+| `pnpm run typecheck`                | `tsc --noEmit` over `src`, `tests`, `example` and `scripts`          |
+| `pnpm run lint`                     | `biome check .` — format, lint and import order, read-only           |
+| `pnpm run check:client`             | `svelte-check` over `client`, and the format of its `.svelte` files  |
+| `pnpm run format`                   | fixes format, lint and import order, in `.svelte` files the format   |
+| `pnpm run ci`                       | typecheck + lint + test + `check:client` + `test:e2e`: CI's run      |
+| `pnpm run build`                    | `tsc -p tsconfig.build.json` → `dist/`, then `build:client`          |
+| `pnpm run build:client`             | Vite: `client/` → `dist/client/`                                     |
+| `pnpm run smoke:npm`                | packs the package, installs it elsewhere and uses it. Needs npm      |
+| `pnpm run smoke:image`              | builds the image, deploys it here and uses it. Needs Docker          |
+| `sh scripts/build-image.sh [tag]`   | builds `dist/` and the image `idgate:<tag>`, by default `dev`        |
+| `pnpm run version:check`            | whether `client/` has the version of the package                     |
+| `pnpm run release`                  | `ci`, then bump, commit, tag, push (`@marianmeres/release` via npx)  |
+| `pnpm run rp` / `pnpm run rpm`      | patch / minor release: `ci`, bump, tag, build and publish, then push |
+
+To work on the page, run `pnpm run dev` and, in another terminal, `pnpm run dev:client`, and open
+<http://localhost:21491>. The page comes from there, and what it asks the server for is passed on.
+The code to sign in with is printed where the server runs.
+
+`pnpm run example` is at <http://127.0.0.1:21492>: idgate at `/id/`, and the same small app twice.
+At `/app/` it asks idgate over HTTP, and at `/inside/` in the same process.
+
+The browser tests need a Chromium. This installs the one they use:
+
+```sh
+pnpm --filter idgate-client exec playwright install chromium
+```
 
 ## Project Structure
 
@@ -13,8 +54,13 @@
 src/index.ts     the main entry point (package.json "exports"); re-exports the modules
 src/kit.ts       the entry point "./kit", for an app that asks idgate; imports nothing
 src/demino.ts    the entry point "./demino", middleware for an app on demino; imports types only
+src/app.ts       the factory `createIdgate`: every route, and the kit of the same process
 src/main.ts      the program: an instance out of the environment; `healthcheck.ts` is its check.
                  No other module reads the environment
+src/options.ts, src/env.ts
+                 every option with its check and its default; the variables that set them
+src/cli/         commands a person runs, such as `pnpm run new-token`
+src/i18n/        the texts of the page and of the mail, in two catalogs with the same keys
 src/             library source, run by Node straight from `.ts`
 client/          the page, a workspace package of its own that is not published by itself. It
                  is built with the texts of `src/i18n/`, and `client/src/lib/types.ts` takes
@@ -25,16 +71,18 @@ example/         a deployment to try things on: `pnpm run dev`. Its people are m
                  secret and its one access token are public
 example/app.ts   the reference for an app that uses idgate. `site.ts` serves it twice beside
                  idgate, once with the kit over HTTP and once with the one in the same process:
-                 `pnpm run example`
+                 `pnpm run example`. The README shows a part of it, word for word
 dist/            `tsc -p tsconfig.build.json` output, and in `dist/client/` the built page;
                  gitignored; published
-docs/            longer-form docs, per domain when they appear; published too, so nothing goes
-                 here that is not for whoever installs the package
+docs/            the documents for those who use it; published too, so nothing goes here that is
+                 not for whoever installs the package. `tests/docs.test.ts` holds them, the
+                 README and this file to the code
 scripts/         two checks that are not in `ci`. `smoke-npm.ts` packs the package, installs it
                  outside the repository and uses it: `pnpm run smoke:npm`, which needs the npm
                  registry. `smoke-image.sh` does the same for the image, which `build-image.sh`
-                 builds: `pnpm run smoke:image`, which needs Docker. `deploy.sh` runs on a host,
-                 next to the compose file
+                 builds: `pnpm run smoke:image`, which needs Docker. Neither publishes or pushes
+                 anything, and both remove what they made. `deploy.sh` runs on a host, next to
+                 the compose file
 Dockerfile, docker-compose.yaml, .env.example
                  the image, made from a `dist/` that is built before, and one deployment of it.
                  A new environment variable goes into `.env.example` too:
@@ -60,27 +108,26 @@ tmp/             scratch, gitignored
    (tables aligned, front matter as YAML); Markdown that is data (prompts, LLM context,
    fixtures, golden files) must first be excluded in `files.includes` (`"!prompts"`).
    Biome leaves `.svelte` files alone: Prettier formats them, in the same style.
-4. **Tests** — `node:test` + `node:assert/strict`; one `*.test.ts` per module under `tests/`.
-   `.env` is loaded if present (`--env-file-if-exists`), see `.env.example`. A server that a
-   test starts takes its port from the operating system. Browser specs take `test` and
-   `expect` from `client/e2e/helpers.ts`, so that an error in the console fails them. Each
-   runs at a desktop size and at 390 px, and calls `expectReadable` and `expectNoSideScroll`
-   on every state of a screen. They share one site: `editConfig` changes its configuration
-   and puts it back after the test.
-5. **Publishing** — `dist` and `docs` (`files`), `exports` with `types` first. What each entry
-   exports is pinned by `tests/package.test.ts`. After a change to the entries, `files`, the
-   dependencies or the build, run `pnpm run smoke:npm` and `pnpm run smoke:image`. Releasing
-   is a human action: `pnpm run rp` / `rpm` (patch / minor), or
-   `pnpm run release major --before-push "pnpm run publish:npm"`. `release`
-   (`@marianmeres/release` via npx) runs `version:check` and `ci` before it writes anything
-   (`--before-bump`), gives `client/package.json` the new version with `version:sync`
-   (`--before-commit`), and the publish runs between the tag and the push (`--before-push`): a
-   failing gate changes nothing, and a failed publish leaves the commit and tag local, with
-   nothing pushed. `ci` runs once per release: the publish step is `publish:npm`, which
-   builds and then publishes with `--ignore-scripts`, skipping `prepublishOnly`. That
-   script has no gate of its own, so only a release calls it. A bare `pnpm publish` still
-   runs `ci` then `build` via `prepublishOnly`.
-6. **The page** — a component of `@marianmeres/stuic` before one of your own. No text below
+4. **Public repository** — no committed file, and no commit message, names a private package
+   or project, a path of somebody's machine, or an id of a working plan. An app that uses
+   idgate is "an app". People and agents are made up, at `example.com`. The one token in the
+   repository is the example's, and its text says that it is public. A dependency that brings
+   a new name of the scope goes into the list of `tests/public-clean.test.ts`, once it is
+   public on npm.
+5. **Words** — an **identity** is anybody or anything idgate knows. A **person** is one of the
+   kind `person`, an **agent** one of the kind `agent`. Types, options, answers and error
+   codes say `identity`; the other two only where one kind is meant.
+6. **The environment** — read only by `src/main.ts` and `src/healthcheck.ts`. Everything else
+   takes options, and logs through the logger from them: no `console.*` in `src/`. No token
+   and no cell of `agents.csv` is ever logged.
+7. **Tests** — `node:test` + `node:assert/strict`; one `*.test.ts` per module under `tests/`.
+   `.env` is loaded if present (`--env-file-if-exists`), see `.env.example`. No test reaches
+   the network. A server that a test starts takes its port from the operating system.
+8. **Browser tests** — a spec takes `test` and `expect` from `client/e2e/helpers.ts`, so that
+   an error in the console fails it. Each runs at a desktop size and at 390 px, and calls
+   `expectReadable` and `expectNoSideScroll` on every state of a screen. They share one site:
+   `editConfig` changes its configuration and puts it back after the test.
+9. **The page** — a component of `@marianmeres/stuic` before one of your own. No text below
    14 px and no colour but the theme's (`tests/client-rules.test.ts`). Every address is
    relative, because the mount path is not known. Every text comes from `t()`, with its key in
    both catalogs, and there is no `{@html}`. Some of the UI library's props write a string as
@@ -88,16 +135,38 @@ tmp/             scratch, gitignored
    snippet, or escaped. What the browser keeps is under `idgate:*`. The page sends a person
    only to the `redirect` of `api/boot`, which the server has checked, and by itself not
    twice within 10 seconds (`client/src/lib/return.ts`).
+10. **The contract** — `src/kit.ts`, `GET api/whoami` and `docs/contract.md` say the same, and
+    apps of other versions rely on it. A change that an older kit cannot read needs a new
+    `CONTRACT_VERSION`. Asked over HTTP or in the same process, the answer is the same.
+11. **Publishing** — `dist` and `docs` (`files`), `exports` with `types` first. What each entry
+    exports is pinned by `tests/package.test.ts`. After a change to the entries, `files`, the
+    dependencies or the build, run `pnpm run smoke:npm` and `pnpm run smoke:image`. Releasing
+    is a human action: `pnpm run rp` / `rpm` (patch / minor), or
+    `pnpm run release major --before-push "pnpm run publish:npm"`. `release`
+    (`@marianmeres/release` via npx) runs `version:check` and `ci` before it writes anything
+    (`--before-bump`), gives `client/package.json` the new version with `version:sync`
+    (`--before-commit`), and the publish runs between the tag and the push (`--before-push`): a
+    failing gate changes nothing, and a failed publish leaves the commit and tag local, with
+    nothing pushed. `ci` runs once per release: the publish step is `publish:npm`, which
+    builds and then publishes with `--ignore-scripts`, skipping `prepublishOnly`. That
+    script has no gate of its own, so only a release calls it. A bare `pnpm publish` still
+    runs `ci` then `build` via `prepublishOnly`.
 
 ## Before Making Changes
 
 - [ ] Check existing patterns in similar files
 - [ ] Add or extend a test in `tests/`, then run `pnpm run ci`
-- [ ] Keep this file and `README.md` in step with the code
+- [ ] Keep this file, `README.md` and `docs/` in step with the code. `tests/docs.test.ts` fails
+      when an option, a variable, a route, an export or a theme is missing there
 
 ## Documentation Index
 
-- [README.md](./README.md) — human-facing docs
+- [README.md](./README.md) — what idgate is, and the quick starts
+- [docs/configuration.md](./docs/configuration.md) — every option and variable, the people, the
+  agents and their tokens, the look, the texts, the access log, an identity source
 - [docs/contract.md](./docs/contract.md) — what an app asks idgate, and what it does with the
   answer; keep it in step with `src/kit.ts` and `GET api/whoami`
-- `docs/` — per-domain docs as they appear
+- [docs/api.md](./docs/api.md) — every export of the three entries, and every HTTP route
+- [docs/embedding.md](./docs/embedding.md) — an app that runs idgate inside itself
+- [docs/deploy.md](./docs/deploy.md) — the image, the reverse proxy, the network, upgrades
+- [docs/security.md](./docs/security.md) — the rules that must not regress, and their limits
