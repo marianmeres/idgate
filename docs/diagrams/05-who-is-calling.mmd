@@ -1,0 +1,41 @@
+%% How idgate finds out whom a request belongs to: the inside of api/whoami and of the kit.
+%% Sources: src/app.ts (whoIs, sessionIdentity, agentByToken), src/session.ts, src/tokens.ts,
+%% src/file-identities.ts
+flowchart TB
+    req["<b>Two headers of a request</b><br/>Authorization · Cookie"]:::outside
+    first{{"Is there a bearer token?"}}:::ask
+
+    t1{{"Is its SHA-256 hash an agent's?<br/>agents.csv is read now"}}:::ask
+    agent["<b>An agent</b>"]:::ok
+    noAgent["<b>Nobody</b><br/>even when a person's valid<br/>cookie came along"]:::no
+
+    s1{{"Is there a session cookie that this<br/>idgate signed with SESSION_SECRET?"}}:::ask
+    s2{{"Is it at most 30 days old?"}}:::ask
+    s3{{"Is its id still a person's?<br/>people.csv is read now"}}:::ask
+    s4{{"Is it more than a day old?"}}:::ask
+    renew["Set-Cookie: a fresh one,<br/>for another 30 days"]:::own
+    person["<b>A person</b>"]:::ok
+
+    n1["<b>Nobody</b><br/>not signed in, a forged cookie,<br/>or a new SESSION_SECRET"]:::no
+    n2["<b>Nobody</b><br/>30 days without a visit"]:::no
+    n3["<b>Nobody</b><br/>taken out of the people:<br/>out at once, everywhere"]:::no
+
+    req --> first
+    first -- "yes: it alone decides" --> t1
+    first -- no --> s1
+    t1 -- yes --> agent
+    t1 -- no --> noAgent
+    s1 -- yes --> s2
+    s1 -- no --> n1
+    s2 -- no --> n2
+    s2 -- yes --> s3
+    s3 -- yes --> s4
+    s3 -- no --> n3
+    s4 -- no --> person
+    s4 -- yes --> renew --> person
+
+    classDef own fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef outside fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef ask fill:#ffffff,stroke:#334155,color:#0f172a
+    classDef ok fill:#dcfce7,stroke:#16a34a,color:#0f172a
+    classDef no fill:#fee2e2,stroke:#dc2626,color:#0f172a

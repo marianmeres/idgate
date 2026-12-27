@@ -1,0 +1,33 @@
+{
+	"theme": "default",
+	"themeCSS": "foreignObject { overflow: visible; }",
+	"themeVariables": {
+		"fontFamily": "Helvetica, Arial, sans-serif",
+		"fontSize": "16px"
+	},
+	"flowchart": {
+		"htmlLabels": true,
+		"nodeSpacing": 40,
+		"rankSpacing": 50,
+		"padding": 12,
+		"wrappingWidth": 460,
+		"subGraphTitleMargin": {
+			"top": 6,
+			"bottom": 6
+		},
+		"useMaxWidth": false
+	},
+	"sequence": {
+		"actorFontFamily": "Helvetica, Arial, sans-serif",
+		"actorFontSize": 16,
+		"messageFontFamily": "Helvetica, Arial, sans-serif",
+		"messageFontSize": 16,
+		"noteFontFamily": "Helvetica, Arial, sans-serif",
+		"noteFontSize": 16,
+		"width": 170,
+		"wrap": false,
+		"mirrorActors": false,
+		"useMaxWidth": false,
+		"noteMargin": 16
+	}
+}

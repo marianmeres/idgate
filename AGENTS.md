@@ -79,6 +79,8 @@ dist/            `tsc -p tsconfig.build.json` output, and in `dist/client/` the 
 docs/            the documents for those who use it; published too, so nothing goes here that is
                  not for whoever installs the package. `tests/docs.test.ts` holds them, the
                  README and this file to the code
+docs/diagrams/   pictures of the design and its flows, which the package leaves out: Mermaid
+                 sources, the PNGs made from them by `render.sh`, and a README about each
 scripts/         two checks that are not in `ci`. `smoke-npm.ts` packs the package, installs it
                  outside the repository and uses it: `pnpm run smoke:npm`, which needs the npm
                  registry. `smoke-image.sh` does the same for the image, which `build-image.sh`
@@ -166,6 +168,9 @@ tmp/             scratch, gitignored
 - [ ] Add or extend a test in `tests/`, then run `pnpm run ci`
 - [ ] Keep this file, `README.md` and `docs/` in step with the code. `tests/docs.test.ts` fails
       when an option, a variable, a route, an export or a theme is missing there
+- [ ] When a flow or a default changes that a diagram shows, change its `.mmd` in
+      `docs/diagrams/`, run `sh docs/diagrams/render.sh`, look at the PNG, and commit both. No
+      test sees that a diagram is out of date
 
 ## Documentation Index
 
@@ -178,3 +183,5 @@ tmp/             scratch, gitignored
 - [docs/embedding.md](./docs/embedding.md) — an app that runs idgate inside itself
 - [docs/deploy.md](./docs/deploy.md) — the image, the reverse proxy, the network, upgrades
 - [docs/security.md](./docs/security.md) — the rules that must not regress, and their limits
+- [docs/diagrams/README.md](./docs/diagrams/README.md) — seven diagrams: the site, the two ways to
+  run, the first visit, a request to an app, who is calling, and the two ways to sign in

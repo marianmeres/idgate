@@ -1,0 +1,38 @@
+%% A person's first visit to an app of the site: there, to idgate, back, and on to another app.
+%% Sources: docs/contract.md, src/app.ts (api/boot, api/whoami), src/return-address.ts,
+%% client/src/App.svelte, example/app.ts
+sequenceDiagram
+    autonumber
+    participant B as Person<br/>and browser
+    participant A as An app<br/>/docs/
+    participant T as Another app<br/>/tickets/
+    participant I as idgate<br/>/id/
+
+    rect rgb(241, 245, 249)
+    Note over B,I: Nobody yet
+    B->>A: GET /docs/
+    A->>I: GET api/whoami, with the Cookie header<br/>of the request, when it has one
+    I-->>A: 200 { identity: null, loginUrl, … }
+    A-->>B: 302 to loginUrl<br/>?return=…/docs/
+    end
+
+    rect rgb(239, 246, 255)
+    Note over B,I: On the page of idgate
+    B->>I: GET /id/?return=…/docs/ and then api/boot
+    Note over I: Is the return address one<br/>of this site? Any other<br/>is ignored.
+    I-->>B: who is signed in: nobody · where to go afterwards
+    B->>I: a code from the mail, or a password: diagrams 6 and 7
+    I-->>B: Set-Cookie: the session, for the whole host
+    end
+
+    rect rgb(240, 253, 244)
+    Note over B,I: Somebody, everywhere
+    B->>A: GET /docs/ again,<br/>with the session
+    A->>I: GET api/whoami
+    I-->>A: 200 { identity: { id, kind, email, name, groups }, … }
+    A-->>B: the page of the app
+    B->>T: GET /tickets/ with the same session
+    T->>I: GET api/whoami
+    I-->>T: 200 { identity, … }
+    T-->>B: the page of the other app: no second sign-in
+    end

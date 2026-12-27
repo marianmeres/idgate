@@ -54,7 +54,7 @@ const ALLOWED = [/^dist\//, /^docs\//, /^package\.json$/, /^LICENSE$/, /^README\
 
 /** And none of these, however deep it is: work files, sources, and what a deployment keeps. */
 const DENIED = [
-	/(^|\/)(tmp|tests|example|scripts)\//,
+	/(^|\/)(tmp|tests|example|scripts|diagrams)\//,
 	/(^|\/)client\/(src|e2e)\//,
 	/(^|\/)\.env/,
 	/\.(csv|jsonl|log|svelte)$/,

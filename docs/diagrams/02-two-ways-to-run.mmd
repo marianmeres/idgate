@@ -1,0 +1,36 @@
+%% One app, written once, and the two places its idgate can be.
+%% Sources: docs/embedding.md, src/kit.ts (createIdentityKit), src/app.ts (Idgate.kit),
+%% example/site.ts
+flowchart TB
+    code["<b>The app, written once</b><br/>it is given a kit and calls kit.ask(request)<br/><i>it does not know which idgate is behind it</i>"]:::app
+    which{{"Is the app told of a site's idgate?<br/>one setting, such as IDENTITY_URL"}}:::ask
+
+    subgraph site["A part of a site"]
+        siteKit["<b>createIdentityKit({ url })</b><br/>in the process of the app"]:::app
+        siteIdgate["<b>The site's idgate</b><br/>a process of its own, at /id/<br/><i>the other apps ask it too</i>"]:::own
+        siteFiles["<b>The config/ of the site</b><br/>one list of people and agents<br/>for all of its apps"]:::disk
+        siteKit -- "over HTTP<br/>GET api/whoami" --> siteIdgate --> siteFiles
+    end
+
+    subgraph alone["Alone"]
+        ownKit["<b>createIdgate(options).kit</b><br/>in the process of the app"]:::app
+        ownIdgate["<b>The app's own idgate</b><br/>in the same process, at /docs/id/<br/><i>its cookie is for /docs only</i>"]:::own
+        ownFiles["<b>The config/ of the app</b><br/>people and agents<br/>of this app only"]:::disk
+        ownKit -- "a function call<br/>no request is made" --> ownIdgate --> ownFiles
+    end
+
+    same["<b>The same answer</b> for the same credentials<br/>{ identity, loginUrl, logoutUrl, setCookies }"]:::ok
+
+    code --> which
+    which -- "yes" --> site
+    which -- "no" --> alone
+    site --> same
+    alone --> same
+
+    classDef own fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef app fill:#ede9fe,stroke:#7c3aed,color:#0f172a
+    classDef disk fill:#fef3c7,stroke:#d97706,color:#0f172a
+    classDef ask fill:#ffffff,stroke:#334155,color:#0f172a
+    classDef ok fill:#dcfce7,stroke:#16a34a,color:#0f172a
+    style site fill:#f8fafc,stroke:#64748b,color:#0f172a
+    style alone fill:#f8fafc,stroke:#64748b,color:#0f172a

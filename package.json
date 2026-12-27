@@ -29,7 +29,8 @@
   },
   "files": [
     "dist",
-    "docs"
+    "docs",
+    "!docs/diagrams"
   ],
   "repository": {
     "type": "git",

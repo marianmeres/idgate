@@ -26,11 +26,17 @@ import {
 const ROOT = join(import.meta.dirname, "..");
 const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
 
-const PUBLISHED = readdirSync(join(ROOT, "docs"), { recursive: true, encoding: "utf8" })
+/** The part of `docs/` that the package leaves out. */
+const DIAGRAMS = "docs/diagrams/";
+/** Whether the package has a file of `docs/`. */
+const isPublishedDoc = (path: string): boolean =>
+	path.startsWith("docs/") && !path.startsWith(DIAGRAMS);
+
+const DOCS = readdirSync(join(ROOT, "docs"), { recursive: true, encoding: "utf8" })
 	.filter((file) => file.endsWith(".md"))
 	.map((file) => `docs/${file}`)
 	.sort();
-const DOCUMENTS = ["README.md", "AGENTS.md", "CLAUDE.md", ...PUBLISHED];
+const DOCUMENTS = ["README.md", "AGENTS.md", "CLAUDE.md", ...DOCS];
 
 const README = read("README.md");
 const API = read("docs/api.md");
@@ -118,8 +124,8 @@ function problemOf(from: string, link: string): string | null {
 	if (/^(?:\.\.|dist|node_modules|tmp)(?:\/|$)/.test(target)) {
 		return "it is not in the repository";
 	}
-	const isPublished = target.startsWith("docs/") || IN_PACKAGE.includes(target);
-	if (branch === undefined && from.startsWith("docs/") && !isPublished) {
+	const isPublished = isPublishedDoc(target) || IN_PACKAGE.includes(target);
+	if (branch === undefined && isPublishedDoc(from) && !isPublished) {
 		return "the package does not have it";
 	}
 	if (anchor !== undefined && !anchorsOf(read(target)).has(anchor)) {
@@ -162,19 +168,21 @@ describe("the links", () => {
 			"#none",
 			"./deploy.md#none",
 			"../AGENTS.md",
+			"./diagrams/README.md",
 			`${onGitHub}/HEAD/none.js`,
 			`${onGitHub}/a-branch/.env.example`,
 		]) {
 			assert.notEqual(problemOf(from, link), null, link);
 		}
 		assert.notEqual(problemOf("README.md", "./node_modules"), null);
+		assert.equal(problemOf(`${DIAGRAMS}README.md`, "../../src/app.ts"), null);
 	});
 
 	test("the README and AGENTS.md name every document", () => {
-		assert.ok(PUBLISHED.length > 0);
+		assert.ok(DOCS.length > 0);
 		for (const file of ["README.md", "AGENTS.md"]) {
 			const links = linksOf(read(file)).map((link) => posix.join(".", link));
-			for (const document of PUBLISHED) {
+			for (const document of DOCS) {
 				assert.ok(links.includes(document), `${file}: ${document}`);
 			}
 		}

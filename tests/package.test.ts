@@ -22,8 +22,8 @@ describe("the package", () => {
 		assert.match(read("LICENSE"), /^MIT License\n/);
 	});
 
-	test("ships the build and the documents, and nothing else", () => {
-		assert.deepEqual(pkg.files, ["dist", "docs"]);
+	test("ships the build and the documents without the diagrams, and nothing else", () => {
+		assert.deepEqual(pkg.files, ["dist", "docs", "!docs/diagrams"]);
 	});
 
 	test("has three entries, and no command", () => {

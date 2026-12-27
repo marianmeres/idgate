@@ -1,0 +1,34 @@
+%% What an app does with idgate's answer, on every request.
+%% Sources: docs/contract.md, src/kit.ts, src/demino.ts, example/app.ts
+flowchart TB
+    req["<b>A request to the app</b><br/>from a browser or from an agent"]:::outside
+    ask["<b>The app's server asks idgate</b><br/>kit.ask(request), or GET api/whoami<br/>the Cookie and the Authorization header<br/>go along as they came, and nothing else"]:::app
+
+    c1{{"An answer of the contract,<br/>within 3 seconds?"}}:::ask
+    cookies["<b>Every Set-Cookie of the answer</b><br/>goes out with the app's own answer,<br/>whatever that will be"]:::app
+    c2{{"Is it somebody?"}}:::ask
+    c3{{"May they do this?<br/>by kind, by groups, or by a rule<br/>of the app: idgate has no say in it"}}:::ask
+    c4{{"Is it a browser that opens a page,<br/>without an Authorization header?"}}:::ask
+
+    ok["<b>The route runs</b><br/>what it stores about somebody,<br/>it stores under identity.id"]:::ok
+    n503["<b>503</b><br/>idgate cannot answer<br/><i>never taken for nobody</i>"]:::no
+    n403["<b>403</b><br/>somebody, but not for them"]:::no
+    n401["<b>401</b> with the loginUrl<br/>an agent stops here<br/>a page of the app goes to sign in"]:::no
+    n302["<b>302</b> to loginUrl?return=…<br/>and back here, signed in"]:::own
+
+    req --> ask --> c1
+    c1 -- yes --> cookies --> c2
+    c1 -- no --> n503
+    c2 -- yes --> c3
+    c2 -- "no: identity is null" --> c4
+    c3 -- yes --> ok
+    c3 -- no --> n403
+    c4 -- no --> n401
+    c4 -- yes --> n302
+
+    classDef own fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef app fill:#ede9fe,stroke:#7c3aed,color:#0f172a
+    classDef outside fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef ask fill:#ffffff,stroke:#334155,color:#0f172a
+    classDef ok fill:#dcfce7,stroke:#16a34a,color:#0f172a
+    classDef no fill:#fee2e2,stroke:#dc2626,color:#0f172a

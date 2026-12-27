@@ -177,15 +177,16 @@ site runs, and so is her password: the example has both ways to sign in.
 
 ## Documents
 
-| Document                                 | What is in it                                                                 |
-| ---------------------------------------- | ----------------------------------------------------------------------------- |
-| [Configuration](./docs/configuration.md) | Every option and variable, the people, the agents, the passwords, the look    |
-| [The contract](./docs/contract.md)       | What an app asks and what it does with the answer, in any language            |
-| [Inside an app](./docs/embedding.md)     | An app that works alone, and the switch to a site's idgate                    |
-| [Deploying](./docs/deploy.md)            | Docker Compose, the reverse proxy, the network for the apps, upgrades         |
-| [The API](./docs/api.md)                 | Everything the package exports, and every HTTP route                          |
-| [Security](./docs/security.md)           | The rules idgate keeps, what they do not cover, and what to do when it leaks  |
-| [AGENTS.md](./AGENTS.md)                 | For whoever works on idgate itself: the commands, the layout, the conventions |
+| Document                                 | What is in it                                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| [Configuration](./docs/configuration.md) | Every option and variable, the people, the agents, the passwords, the look       |
+| [The contract](./docs/contract.md)       | What an app asks and what it does with the answer, in any language               |
+| [Inside an app](./docs/embedding.md)     | An app that works alone, and the switch to a site's idgate                       |
+| [Deploying](./docs/deploy.md)            | Docker Compose, the reverse proxy, the network for the apps, upgrades            |
+| [The API](./docs/api.md)                 | Everything the package exports, and every HTTP route                             |
+| [Security](./docs/security.md)           | The rules idgate keeps, what they do not cover, and what to do when it leaks     |
+| [Diagrams](./docs/diagrams/README.md)    | Seven pictures: the site, the two ways to run it, a visit, a request, signing in |
+| [AGENTS.md](./AGENTS.md)                 | For whoever works on idgate itself: the commands, the layout, the conventions    |
 
 ## License
 

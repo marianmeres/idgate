@@ -1,0 +1,36 @@
+%% Signing in with a code sent by mail: two requests, and the mail between them.
+%% Sources: src/app.ts (registerCodeRoutes), src/otp.ts, src/guards.ts, src/session.ts
+sequenceDiagram
+    autonumber
+    participant B as Person and browser<br/>the page of idgate
+    participant S as idgate
+    participant F as people.csv<br/>access log
+    participant M as Mail server
+
+    rect rgb(239, 246, 255)
+    Note over B,M: Step 1 · ask for a code
+    B->>S: POST api/otp/request<br/>{ email, lang }
+    Note over S: Checked in this order:<br/>from idgate's own page (403)<br/>a small JSON body<br/>20 an hour per client (429)<br/>is it an address at all (400)<br/>30 s apart per address (429)<br/>5 an hour per address (429)
+    S->>F: whose address is it?<br/>the file is read now
+    Note over S: A code is kept in memory,<br/>under a new random nonce:<br/>6 digits · 10 minutes ·<br/>5 attempts. This browser's<br/>earlier code is dropped.
+    S->>F: access log:<br/>otp_requested { known }
+    S-->>B: 200 { ok: true }<br/>Set-Cookie: the nonce
+    Note over B,S: The same answer, after<br/>the same work, for an address<br/>that is nobody's
+    S-)M: only to a person: the code<br/>(started, and not waited for)
+    M-)B: the code arrives in the person's mailbox
+    end
+
+    rect rgb(240, 253, 244)
+    Note over B,M: Step 2 · sign in with it
+    B->>S: POST api/otp/verify<br/>{ email, code }<br/>with the nonce cookie
+    Note over S: From idgate's own page (403)<br/>a small JSON body<br/>30 an hour per client (429)<br/>then the code under this<br/>nonce is compared
+    alt the right code, and the address is a person's
+        S->>F: still in people.csv?<br/>access log: login_ok
+        S-->>B: 200 { ok: true, identity }<br/>Set-Cookie: the session<br/>a signed text, 30 days<br/>the nonce is removed
+        Note over B: The page goes to the app<br/>that the person came from
+    else anything else
+        S->>F: access log: login_failed { reason }<br/>no_code · expired · exhausted ·<br/>mismatch · unknown
+        S-->>B: 401 { ok: false,<br/>attemptsRemaining }
+        Note over B: Attempts left: try again.<br/>None left: ask for a new code.
+    end
+    end

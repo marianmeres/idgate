@@ -60,6 +60,7 @@ const TEXT_EXTENSIONS = new Set([
 	".js",
 	".svelte",
 	".md",
+	".mmd",
 	".json",
 	".yaml",
 	".yml",
