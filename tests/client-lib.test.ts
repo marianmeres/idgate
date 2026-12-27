@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { ownLanguageName, pickLanguage } from "../client/src/lib/languages.ts";
 import { mainSite } from "../client/src/lib/main-site.ts";
+import { mayReturnNow, noteReturn } from "../client/src/lib/return.ts";
 
 describe("pickLanguage", () => {
 	test("takes the first language wanted that is offered", () => {
@@ -61,6 +62,90 @@ describe("mainSite", () => {
 			"data:text/html,x",
 		]) {
 			assert.equal(mainSite(address), null, String(address));
+		}
+	});
+});
+
+describe("mayReturnNow", () => {
+	const APP = "https://example.com/app/#/deep/link";
+	const OTHER = "https://example.com/other/";
+	const NOW = Date.UTC(2026, 4, 4, 10);
+
+	/** Runs `body` in a browser where asking for `sessionStorage` calls `get`. */
+	function withStorage(get: () => unknown, body: () => void): void {
+		const before = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+		Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get });
+		try {
+			body();
+		} finally {
+			if (before) Object.defineProperty(globalThis, "sessionStorage", before);
+			else Reflect.deleteProperty(globalThis, "sessionStorage");
+		}
+	}
+
+	/** What a browser keeps for a tab, with `note` in it already. */
+	function tab(note?: string) {
+		const kept = new Map<string, string>();
+		if (note !== undefined) kept.set("idgate:returned", note);
+		return {
+			kept,
+			getItem: (key: string) => kept.get(key) ?? null,
+			setItem: (key: string, value: string) => void kept.set(key, value),
+		};
+	}
+
+	test("is false for the address of the last time, for 10 seconds", () => {
+		const storage = tab();
+		withStorage(
+			() => storage,
+			() => {
+				assert.equal(mayReturnNow(APP, NOW), true);
+				noteReturn(APP, NOW);
+				assert.equal(mayReturnNow(APP, NOW), false);
+				assert.equal(mayReturnNow(APP, NOW + 9999), false);
+				assert.equal(mayReturnNow(APP, NOW + 10_000), true);
+				assert.equal(mayReturnNow(OTHER, NOW), true);
+			},
+		);
+		assert.deepEqual(
+			[...storage.kept],
+			[["idgate:returned", JSON.stringify({ to: APP, at: NOW })]],
+		);
+	});
+
+	test("starts the 10 seconds anew each time", () => {
+		const storage = tab();
+		withStorage(
+			() => storage,
+			() => {
+				noteReturn(APP, NOW);
+				noteReturn(APP, NOW + 10_000);
+				assert.equal(mayReturnNow(APP, NOW + 19_999), false);
+				assert.equal(mayReturnNow(APP, NOW + 20_000), true);
+			},
+		);
+	});
+
+	test("is true when the clock was set back, or when the note is not one", () => {
+		const later = JSON.stringify({ to: APP, at: NOW + 1 });
+		const noTime = JSON.stringify({ to: APP });
+		for (const note of [later, noTime, "", "{", "null", "7", "[]", "{}"]) {
+			withStorage(
+				() => tab(note),
+				() => assert.equal(mayReturnNow(APP, NOW), true, note),
+			);
+		}
+	});
+
+	test("is always true in a browser that keeps nothing", () => {
+		const refuse = () => {
+			throw new Error("The operation is insecure");
+		};
+		for (const get of [refuse, () => ({ getItem: refuse, setItem: refuse })]) {
+			withStorage(get, () => {
+				noteReturn(APP, NOW);
+				assert.equal(mayReturnNow(APP, NOW), true);
+			});
 		}
 	});
 });

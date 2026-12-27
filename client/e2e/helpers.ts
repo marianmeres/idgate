@@ -126,6 +126,17 @@ export function codeOf(mail: Mail | undefined): string {
 	return code;
 }
 
+/** The mail to `email` that comes after those there were before `ask`. */
+export async function mailAfter(
+	email: string,
+	ask: () => Promise<unknown>,
+): Promise<Mail> {
+	const before = mails(email).length;
+	await ask();
+	await expect.poll(() => mails(email).length).toBe(before + 1);
+	return mails(email).at(-1) as Mail;
+}
+
 /** Types an address on the address step, and asks for a code. */
 export async function askForCode(page: Page, email: string, t = textsOf("en")) {
 	await page.getByLabel(t("login.email_label")).fill(email);
@@ -142,6 +153,38 @@ export function codeBox(page: Page, index: number, t = textsOf("en")): Locator {
 export async function typeCode(page: Page, code: string, t = textsOf("en")) {
 	await expect(codeBox(page, 0, t)).toBeFocused();
 	await page.keyboard.type(code);
+}
+
+/** A person of the example's people file, as far as the page shows them. */
+export interface Member {
+	email: string;
+	name: string;
+}
+
+/** Signs a member in on the sign-in screen, with the code of the mail. */
+export async function signIn(page: Page, { email }: Member): Promise<void> {
+	const mail = await mailAfter(email, () => askForCode(page, email));
+	await typeCode(page, codeOf(mail));
+}
+
+/** Expects idgate's own screen for a member who is signed in. */
+export async function expectSignedIn(page: Page, { email, name }: Member) {
+	const t = textsOf("en");
+	await expect(
+		page.getByRole("heading", { name: t("signed_in.heading") }),
+	).toBeVisible();
+	await expect(page.getByRole("main")).toContainText(
+		t("signed_in.as", { name, email }),
+	);
+}
+
+/** Expects the first step of signing in, and nothing of the signed-in screen. */
+export async function expectSignInScreen(page: Page): Promise<void> {
+	const t = textsOf("en");
+	await expect(page.getByLabel(t("login.email_label"))).toBeVisible();
+	await expect(page.getByRole("button", { name: t("signed_in.sign_out") })).toHaveCount(
+		0,
+	);
 }
 
 /** Fails when any text that can be seen, also in a field, is below 14 px. */

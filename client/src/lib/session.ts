@@ -36,7 +36,7 @@ export async function verifyCode(email: string, code: string): Promise<VerifyRes
 			email,
 			code,
 		});
-		boot.identity = identity;
+		boot.changeIdentity(identity);
 		return { ok: true };
 	} catch (err) {
 		if (httpStatus(err) !== 401) throw err;
@@ -53,5 +53,5 @@ export async function verifyCode(email: string, code: string): Promise<VerifyRes
  */
 export async function signOut(): Promise<void> {
 	await api.post("api/logout");
-	boot.identity = null;
+	boot.changeIdentity(null);
 }

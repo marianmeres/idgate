@@ -17,14 +17,20 @@
 		FieldInput,
 		H,
 	} from "@marianmeres/stuic";
-	import { tick } from "svelte";
+	import { onMount, tick } from "svelte";
 	import type { TranslateFn } from "../../../src/i18n/core.ts";
 	import { errorText, httpStatus } from "../lib/errors.ts";
 	import { i18n, renamedT, t } from "../lib/i18n.svelte.ts";
 	import { requestCode, verifyCode } from "../lib/session.ts";
 	import type { BootPayload } from "../lib/types.ts";
 
-	const { otp }: { otp: BootPayload["otp"] } = $props();
+	interface Props {
+		otp: BootPayload["otp"];
+		/** Whether the person comes here from signing out, which the first step then says. */
+		signedOut: boolean;
+	}
+
+	const { otp, signedOut }: Props = $props();
 
 	/** How long it says that a new code is on its way. */
 	const RESENT_MS = 3000;
@@ -122,6 +128,11 @@
 		}
 	}
 
+	// The button that had the focus is gone with the screen before.
+	onMount(() => {
+		if (signedOut) emailInput?.focus();
+	});
+
 	async function changeAddress(): Promise<void> {
 		step = "address";
 		error = null;
@@ -156,6 +167,9 @@
 {#if step === "address"}
 	<form class="flex flex-col gap-4" novalidate onsubmit={submitAddress}>
 		<H level={2} class="m-0 text-center">{t("login.heading")}</H>
+		{#if signedOut && !sentTo}
+			<p class="text-center" role="status">{t("login.signed_out")}</p>
+		{/if}
 		{#if description}
 			<p
 				class="text-muted-foreground text-center wrap-anywhere whitespace-pre-line"

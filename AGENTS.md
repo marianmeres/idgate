@@ -68,7 +68,9 @@ tmp/             scratch, gitignored
    relative, because the mount path is not known. Every text comes from `t()`, with its key in
    both catalogs, and there is no `{@html}`. Some of the UI library's props write a string as
    HTML, such as a field's `label` and the error of `EmailVerifyForm`: a text goes there as a
-   snippet, or escaped. What the browser keeps is under `idgate:*`.
+   snippet, or escaped. What the browser keeps is under `idgate:*`. The page sends a person
+   only to the `redirect` of `api/boot`, which the server has checked, and by itself not
+   twice within 10 seconds (`client/src/lib/return.ts`).
 
 ## Before Making Changes
 

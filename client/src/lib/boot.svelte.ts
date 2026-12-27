@@ -8,13 +8,28 @@ import { api } from "./api.ts";
 import { i18n } from "./i18n.svelte.ts";
 import type { BootPayload, Identity } from "./types.ts";
 
+/** What the page's entry in the browser's history has once the person signed out on it. */
+const SIGNED_OUT = "idgate:signed-out";
+
 class Boot {
 	/** The answer, or `null` until it is here. The language is set by then. */
 	payload: BootPayload | null = $state.raw(null);
 	/** Who is signed in. The answer says it first, and signing in and out change it. */
 	identity: Identity | null = $state.raw(null);
+	/** Whether the person signed out on this page, and nobody has signed in on it since. */
+	signedOut: boolean = $state(history.state?.[SIGNED_OUT] === true);
 	/** Whether the page cannot start. */
 	failed: boolean = $state(false);
+
+	/**
+	 * Takes over who has signed in, or with `null` that the person signed out. The history
+	 * keeps the latter, so that a reload still says it and a page that is opened anew does not.
+	 */
+	changeIdentity(identity: Identity | null): void {
+		this.identity = identity;
+		this.signedOut = identity === null;
+		history.replaceState({ [SIGNED_OUT]: this.signedOut }, "");
+	}
 }
 
 export const boot = new Boot();

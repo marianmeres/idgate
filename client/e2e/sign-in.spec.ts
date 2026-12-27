@@ -10,7 +10,8 @@ import {
 	expect,
 	expectNoSideScroll,
 	expectReadable,
-	type Mail,
+	expectSignedIn,
+	mailAfter,
 	mails,
 	test,
 	textsOf,
@@ -35,17 +36,6 @@ async function expectCodeStep(page: Page, t = en): Promise<void> {
 	await expect(page.getByRole("heading", { name: t("otp.heading") })).toBeVisible();
 	await expect(codeBox(page, 0, t)).toBeFocused();
 	await expect(codeBox(page, 0, t)).toHaveValue("");
-}
-
-const expectSignedIn = (page: Page, name: string) =>
-	expect(page.getByRole("main")).toHaveText(name);
-
-/** The mail to `email` that comes after those there were before `ask`. */
-async function mailAfter(email: string, ask: () => Promise<unknown>): Promise<Mail> {
-	const before = mails(email).length;
-	await ask();
-	await expect.poll(() => mails(email).length).toBe(before + 1);
-	return mails(email).at(-1) as Mail;
 }
 
 /** A code that is not this one, and as long. */
@@ -89,11 +79,11 @@ test("the code in the mail signs the person in, and a reload keeps it", async ({
 	await expectNoSideScroll(page);
 
 	await typeCode(page, codeOf(mail));
-	await expectSignedIn(page, JANA.name);
+	await expectSignedIn(page, JANA);
 	await expectReadable(page);
 	await expectNoSideScroll(page);
 	await page.reload();
-	await expectSignedIn(page, JANA.name);
+	await expectSignedIn(page, JANA);
 });
 
 test("an address that nobody has gets the same step, word for word, and no mail", async ({
@@ -159,7 +149,7 @@ test("a wrong code says how many attempts are left, and the fifth leaves only a 
 	await expectCodeStep(page);
 	await expect(page.getByRole("alert")).toHaveCount(0);
 	await typeCode(page, second);
-	await expectSignedIn(page, JANA.name);
+	await expectSignedIn(page, JANA);
 });
 
 test("a new code comes in a second mail, and the first is of no use any more", async ({
@@ -181,7 +171,7 @@ test("a new code comes in a second mail, and the first is of no use any more", a
 	await typeCode(page, first);
 	await expectAlert(page, en("otp.wrong_code"));
 	await typeCode(page, second);
-	await expectSignedIn(page, JANA.name);
+	await expectSignedIn(page, JANA);
 });
 
 test("a second code has to wait, and the page counts the seconds", async ({
@@ -247,7 +237,7 @@ test("the mail is in the language of the page", async ({ page }) => {
 	await expectReadable(page);
 	await codeBox(page, 0).click();
 	await typeCode(page, code);
-	await expectSignedIn(page, JANA.name);
+	await expectSignedIn(page, JANA);
 });
 
 test("a limit that is reached says how long to wait", async ({ page, pageErrors }) => {
@@ -274,7 +264,7 @@ test("a limit that is reached says how long to wait", async ({ page, pageErrors 
 	// The code was not tried, so it is still there to be sent again.
 	await page.unroute("**/api/otp/verify");
 	await page.getByRole("button", { name: en("otp.submit"), exact: true }).click();
-	await expectSignedIn(page, JANA.name);
+	await expectSignedIn(page, JANA);
 });
 
 test("what is no address is said on the page, and is not sent", async ({
@@ -320,7 +310,7 @@ test("another address can be used, and the focus goes to its field", async ({ pa
 
 	const mail = await mailAfter(JANA.email, () => askForCode(page, JANA.email));
 	await typeCode(page, codeOf(mail));
-	await expectSignedIn(page, JANA.name);
+	await expectSignedIn(page, JANA);
 });
 
 test("the description keeps its line break, and markup in it is text", async ({
