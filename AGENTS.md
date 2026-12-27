@@ -3,7 +3,7 @@
 ## Quick Reference
 
 - **Stack**: TypeScript (erasable-only), Node LTS (`.node-version`), pnpm, `node:test`, Biome.
-  The page: Svelte 5, Vite, Tailwind 4, `@marianmeres/stuic`.
+  The page: Svelte 5, Vite, Tailwind 4, `@marianmeres/stuic`, Playwright.
 - **Install**: `pnpm install` | **Test**: `pnpm test` | **Check all**: `pnpm run ci` |
   **Build**: `pnpm run build`
 
@@ -19,9 +19,13 @@ src/             library source, run by Node straight from `.ts`
 client/          the page, a workspace package of its own that is not published by itself. It
                  is built with the texts of `src/i18n/`, and `client/src/lib/types.ts` takes
                  the server's types; nothing else of the server gets into it
+client/e2e/      Playwright specs (`*.spec.ts`) of the built page, over the example site
 tests/           `node:test` suites (`*.test.ts`), import from `../src/*.ts`, never from dist
 example/         a deployment to try things on: `pnpm run dev`. Its people are made up, and its
                  secret and its one access token are public
+example/app.ts   the reference for an app that uses idgate. `site.ts` serves it twice beside
+                 idgate, once with the kit over HTTP and once with the one in the same process:
+                 `pnpm run example`
 dist/            `tsc -p tsconfig.build.json` output, and in `dist/client/` the built page;
                  gitignored; the only thing published
 docs/            longer-form docs, per domain when they appear
@@ -43,7 +47,12 @@ tmp/             scratch, gitignored
    fixtures, golden files) must first be excluded in `files.includes` (`"!prompts"`).
    Biome leaves `.svelte` files alone: Prettier formats them, in the same style.
 4. **Tests** — `node:test` + `node:assert/strict`; one `*.test.ts` per module under `tests/`.
-   `.env` is loaded if present (`--env-file-if-exists`), see `.env.example`.
+   `.env` is loaded if present (`--env-file-if-exists`), see `.env.example`. A server that a
+   test starts takes its port from the operating system. Browser specs take `test` and
+   `expect` from `client/e2e/helpers.ts`, so that an error in the console fails them. Each
+   runs at a desktop size and at 390 px, and calls `expectReadable` and `expectNoSideScroll`
+   on every state of a screen. They share one site: `editConfig` changes its configuration
+   and puts it back after the test.
 5. **Publishing** — `dist` only (`files`), `exports` with `types` first. Releasing is a
    human action: `pnpm run rp` / `rpm` (patch / minor), or
    `pnpm run release major --before-push "pnpm run publish:npm"`. `release`

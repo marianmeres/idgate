@@ -9,11 +9,13 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && prettier --check \"**/*.svelte\"",
-    "format": "prettier --write \"**/*.svelte\""
+    "format": "prettier --write \"**/*.svelte\"",
+    "test:e2e": "pnpm run build && playwright test"
   },
   "devDependencies": {
     "@marianmeres/http-utils": "^3.0.0",
     "@marianmeres/stuic": "^3.223.0",
+    "@playwright/test": "^1.66.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.5",

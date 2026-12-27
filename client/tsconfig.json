@@ -27,5 +27,5 @@
 
 		"noEmit": true
 	},
-	"include": ["src/**/*.ts", "src/**/*.svelte", "*.ts"]
+	"include": ["src/**/*.ts", "src/**/*.svelte", "e2e/**/*.ts", "*.ts"]
 }

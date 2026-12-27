@@ -1,0 +1,56 @@
+/**
+ * The site that the browser tests look at: the example site with the page that was just built,
+ * over a copy of the example's configuration. `playwright.config.ts` starts it, and stops it
+ * with SIGTERM.
+ *
+ * All specs of a run share it, the desktop project first and then the phone. It has no route
+ * that is only for tests: a spec reads the mail from a file, and changes the configuration as
+ * an operator does, in its files.
+ *
+ * @module
+ */
+
+import { appendFile, cp } from "node:fs/promises";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { startExampleSite } from "../../example/site.ts";
+import type { MailOptions } from "../../src/options.ts";
+import { configDir, HOST, logDir, mailFile, origin } from "./instance.ts";
+
+/** Every spec signs in from one address, and none may meet a limit by accident. */
+const GENEROUS = { max: 10_000, perSeconds: 3600 };
+
+let sent = 0;
+const mail: MailOptions = {
+	from: "idgate@example.com",
+	transport: {
+		name: "file",
+		async send(message) {
+			await appendFile(mailFile(), `${JSON.stringify(message)}\n`);
+			return { externalId: `file-${++sent}` };
+		},
+	},
+};
+
+await cp(fileURLToPath(new URL("../../example/config", import.meta.url)), configDir(), {
+	recursive: true,
+});
+
+const site = await startExampleSite({
+	host: HOST,
+	port: Number(new URL(origin()).port),
+	configDir: configDir(),
+	logDir: logDir(),
+	mail,
+	limits: {
+		otpRequestPerEmail: GENEROUS,
+		otpRequestCooldownSeconds: 0,
+		otpRequestPerIp: GENEROUS,
+		otpVerifyPerIp: GENEROUS,
+	},
+});
+
+process.once("SIGTERM", async () => {
+	await site.close();
+	process.exit(0);
+});
