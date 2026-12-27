@@ -9,7 +9,8 @@
 ## Project Structure
 
 ```
-src/index.ts     the only entry point (package.json "exports"); re-exports the modules
+src/index.ts     the main entry point (package.json "exports"); re-exports the modules
+src/kit.ts       the entry point "./kit", for an app that asks idgate; imports nothing
 src/             library source, run by Node straight from `.ts`
 tests/           `node:test` suites (`*.test.ts`), import from `../src/*.ts`, never from dist
 dist/            `tsc -p tsconfig.build.json` output; gitignored; the only thing published
@@ -52,4 +53,6 @@ tmp/             scratch, gitignored
 ## Documentation Index
 
 - [README.md](./README.md) — human-facing docs
+- [docs/contract.md](./docs/contract.md) — what an app asks idgate, and what it does with the
+  answer; keep it in step with `src/kit.ts` and `GET api/whoami`
 - `docs/` — per-domain docs as they appear
