@@ -1,0 +1,63 @@
+{
+  "name": "@marianmeres/idgate",
+  "version": "0.1.0",
+  "description": "Sign-in for a closed group of people and agents, shared by every app of one site",
+  "license": "MIT",
+  "author": "Marian Meres",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marianmeres/idgate.git"
+  },
+  "bugs": {
+    "url": "https://github.com/marianmeres/idgate/issues"
+  },
+  "homepage": "https://github.com/marianmeres/idgate#readme",
+  "keywords": [],
+  "scripts": {
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "node --test --env-file-if-exists=.env \"tests/**/*.test.ts\"",
+    "test:watch": "node --test --watch --env-file-if-exists=.env \"tests/**/*.test.ts\"",
+    "ci": "pnpm run typecheck && pnpm run lint && pnpm test",
+    "prepublishOnly": "pnpm run ci && pnpm run build",
+    "publish:npm": "pnpm run build && pnpm publish --ignore-scripts",
+    "release": "npx --yes @marianmeres/release@^2.3.0 --before-bump \"pnpm run ci\"",
+    "rp": "npm whoami >/dev/null && pnpm run release -y --before-push \"pnpm run publish:npm\"",
+    "rpm": "npm whoami >/dev/null && pnpm run release minor -y --before-push \"pnpm run publish:npm\""
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.3",
+    "@types/node": "^26.6.5",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@marianmeres/clog": "^3.23.1",
+    "@marianmeres/demino": "^2.2.0",
+    "@marianmeres/design-tokens": "^1.33.0",
+    "@marianmeres/http-utils": "^3.0.0",
+    "@marianmeres/parse-csv": "^1.4.0",
+    "@marianmeres/safe-html": "^0.5.0",
+    "@marianmeres/send-email": "^1.5.0"
+  }
+}
