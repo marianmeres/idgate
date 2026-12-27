@@ -49,6 +49,7 @@ const PUBLIC = new Set([
 	"trend-chart",
 	// run by a script of package.json
 	"release",
+	"sync-versions",
 ]);
 
 /** An id of the plan: a letter and two digits, but not the time in a date. */

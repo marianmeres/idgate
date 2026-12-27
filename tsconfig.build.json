@@ -1,5 +1,5 @@
 {
-	// `pnpm run build`: emits src/ to dist/ (ESM + .d.ts), which is all that gets published.
+	// `pnpm run build`: emits src/ to dist/ (ESM + .d.ts), which gets published.
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
 		"noEmit": false,

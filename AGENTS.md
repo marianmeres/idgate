@@ -27,8 +27,11 @@ example/app.ts   the reference for an app that uses idgate. `site.ts` serves it 
                  idgate, once with the kit over HTTP and once with the one in the same process:
                  `pnpm run example`
 dist/            `tsc -p tsconfig.build.json` output, and in `dist/client/` the built page;
-                 gitignored; the only thing published
-docs/            longer-form docs, per domain when they appear
+                 gitignored; published
+docs/            longer-form docs, per domain when they appear; published too, so nothing goes
+                 here that is not for whoever installs the package
+scripts/         `smoke-npm.ts`: packs the package, installs it outside the repository and uses
+                 it. It needs the npm registry, so it is not in `ci`: `pnpm run smoke:npm`
 tmp/             scratch, gitignored
 ```
 
@@ -53,11 +56,14 @@ tmp/             scratch, gitignored
    runs at a desktop size and at 390 px, and calls `expectReadable` and `expectNoSideScroll`
    on every state of a screen. They share one site: `editConfig` changes its configuration
    and puts it back after the test.
-5. **Publishing** — `dist` only (`files`), `exports` with `types` first. Releasing is a
-   human action: `pnpm run rp` / `rpm` (patch / minor), or
+5. **Publishing** — `dist` and `docs` (`files`), `exports` with `types` first. What each entry
+   exports is pinned by `tests/package.test.ts`. After a change to the entries, `files`, the
+   dependencies or the build, run `pnpm run smoke:npm`. Releasing is a human action:
+   `pnpm run rp` / `rpm` (patch / minor), or
    `pnpm run release major --before-push "pnpm run publish:npm"`. `release`
-   (`@marianmeres/release` via npx) runs `pnpm run ci` before it writes anything
-   (`--before-bump`), and the publish runs between the tag and the push (`--before-push`): a
+   (`@marianmeres/release` via npx) runs `version:check` and `ci` before it writes anything
+   (`--before-bump`), gives `client/package.json` the new version with `version:sync`
+   (`--before-commit`), and the publish runs between the tag and the push (`--before-push`): a
    failing gate changes nothing, and a failed publish leaves the commit and tag local, with
    nothing pushed. `ci` runs once per release: the publish step is `publish:npm`, which
    builds and then publishes with `--ignore-scripts`, skipping `prepublishOnly`. That
