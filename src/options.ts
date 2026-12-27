@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import type { Logger } from "@marianmeres/clog";
 import { createClog } from "@marianmeres/clog";
 import type { EmailTransport } from "@marianmeres/send-email";
+import type { AccessHook } from "./access-log.ts";
 import type { IdentitySource } from "./identity.ts";
 
 /**
@@ -76,7 +77,7 @@ export interface IdgateOptions {
 	/** Where the access log's files go: not `configDir`, nor inside it. Default: no files. */
 	logDir?: string | null;
 	/** Is handed every record of the access log, and awaited. Default: none. */
-	onAccess?: (record: unknown) => void | Promise<void>;
+	onAccess?: AccessHook;
 	/** The languages offered. Default `["en", "sk"]`. */
 	languages?: string[];
 	/** One of `languages`. Default: the first of them. */
@@ -132,7 +133,7 @@ export interface ResolvedOptions {
 	/** `null` for no files. */
 	logDir: string | null;
 	/** As given, or `null` for none. */
-	onAccess: ((record: unknown) => void | Promise<void>) | null;
+	onAccess: AccessHook | null;
 	languages: string[];
 	defaultLanguage: string;
 	theme: string;
@@ -416,12 +417,12 @@ function resolveIdentities(input: unknown): IdentitySource | null {
 	return input as IdentitySource;
 }
 
-function resolveOnAccess(input: unknown): ResolvedOptions["onAccess"] {
+function resolveOnAccess(input: unknown): AccessHook | null {
 	if (input === undefined || input === null) return null;
 	if (typeof input !== "function") {
 		throw fail("onAccess", "must be a function");
 	}
-	return input as NonNullable<ResolvedOptions["onAccess"]>;
+	return input as AccessHook;
 }
 
 function resolveLanguages(
