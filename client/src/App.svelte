@@ -71,11 +71,13 @@
 		<p role="alert">{t("error.boot")}</p>
 	</main>
 {:else if boot.payload}
-	<!-- The log is long, and stays where it is while it changes. -->
+	<!-- The log is long, and stays where it is while it changes. It is a table where there is
+	     the width for one. -->
 	<div
 		class={[
 			"mx-auto flex min-h-dvh w-full flex-col gap-8 px-4 py-8",
 			isLog && boot.identity ? "max-w-md" : "max-w-sm justify-center",
+			isLog && boot.identity && boot.mayReadLog && "lg:max-w-6xl",
 		]}
 	>
 		<header class="text-center">

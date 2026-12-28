@@ -539,9 +539,9 @@ LOG_DIR=/srv/idgate/log
 LOG_GROUPS=board
 ```
 
-For `https://example.com/id` that is `https://example.com/id/log`. It is a list that is made for a
-phone, the newest record first. Beside an address stands the name that the person has **today**, when
-there still is one. A field finds an address, an id or an IP address.
+For `https://example.com/id` that is `https://example.com/id/log`, the newest record first: a table on a
+wide screen, and a block for each record on a phone. With an address stands the name that the person has
+**today**, when there still is one. A field finds an address, an id or an IP address.
 
 **One tap shows what needs a look**: the sign-ins that failed, and the codes that were asked for with
 an address that is nobody's. The page never tells a visitor that an address is not known. So a person
@@ -584,7 +584,7 @@ idgate does not come with one and does not download one:
   once. The next time that somebody opens it, the file is tried again. Signing in never depends on it.
 - Without `logGroups` the setting does nothing.
 
-Below the list the page says that the data is from IPinfo, with a link. The licence of the data asks for
+Below the records the page says that the data is from IPinfo, with a link. The licence of the data asks for
 that, so keep it when you build a page of your own.
 
 ## An identity source of your own

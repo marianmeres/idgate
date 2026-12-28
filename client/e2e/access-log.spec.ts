@@ -1,7 +1,7 @@
 // The screen with the access log: who gets to it, what it shows, and how it is narrowed.
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { AccessRecord } from "../../src/access-log.ts";
 import { formatAccessLine } from "../../src/access-log.ts";
 import type { LogAnswer } from "../src/lib/types.ts";
@@ -30,7 +30,12 @@ const LATER = ["2098-12", "2099-01"] as const;
 const fileOf = (month: string) => join(logDir(), `access-${month}.jsonl`);
 
 const logAddress = () => `${origin()}${MOUNT_PATH}/log`;
-const entries = (page: Page) => page.getByRole("main").getByRole("listitem");
+/** The rows with a record, and not the one with the names of the columns. */
+const entries = (page: Page) =>
+	page
+		.getByRole("main")
+		.getByRole("row")
+		.filter({ has: page.getByRole("cell") });
 const heading = (page: Page) =>
 	page.getByRole("heading", { name: en("access_log.heading") });
 const logLink = (page: Page) =>
@@ -233,13 +238,63 @@ test("what a stranger typed is text, and a very long one is cut", async ({ page 
 	await expect(entries(page).nth(0)).toContainText(markup);
 	// A reason that this version has no text for is shown as it is.
 	await expect(entries(page).nth(0)).toContainText("<i>new</i>");
-	await expect(page.locator("li :is(img, b, i)")).toHaveCount(0);
+	await expect(page.locator("[role=cell] :is(img, b, i)")).toHaveCount(0);
 	await expect(entries(page).nth(1)).toContainText(en("access_log.reason_no_code"));
 	await expect(entries(page).nth(2)).toContainText(en("access_log.no_address"));
 	const heights = await entries(page).evaluateAll((all) =>
 		all.slice(0, 3).map((entry) => entry.getBoundingClientRect().height),
 	);
 	expect(Math.max(...heights)).toBeLessThan(260);
+	await expectFits(page);
+});
+
+test("it is a table on a wide screen, and a block for each record on a narrow one", async ({
+	page,
+}) => {
+	writeLater("2099-01", [
+		recordOf(1, { event: "login_ok", method: "code" }),
+		recordOf(2, { event: "login_failed", email: "W".repeat(254), reason: "no_code" }),
+		recordOf(3, { event: "otp_requested", known: false, ip: "1.0.0.1" }),
+	]);
+	const height = 844;
+	/** The left edge of each cell of a record, or of each name of a column. */
+	const edges = (row: Locator, role: "cell" | "columnheader") =>
+		row
+			.getByRole(role)
+			.evaluateAll((all) => all.map((cell) => cell.getBoundingClientRect().left));
+	const names = page.getByRole("row").filter({ hasNot: page.getByRole("cell") });
+	const last = entries(page).nth(2);
+	const time = last.getByRole("time");
+	const top = async (part: Locator) => (await part.boundingBox())?.y ?? Number.NaN;
+
+	await page.setViewportSize({ width: 1024, height });
+	await openLog(page);
+	await expect(names.getByRole("columnheader")).toHaveText(
+		["time", "event", "person", "ip"].map((name) => en(`access_log.column_${name}`)),
+	);
+	const columns = await edges(names, "columnheader");
+	expect(columns).toEqual([...new Set(columns)].sort((a, b) => a - b));
+	for (const n of [0, 1, 2]) {
+		expect(await edges(entries(page).nth(n), "cell")).toEqual(columns);
+	}
+	await expectFits(page);
+
+	// It takes the width that a larger screen has, up to a limit.
+	await page.setViewportSize({ width: 1600, height });
+	expect((await last.boundingBox())?.width).toBeGreaterThan(1000);
+	await expectFits(page);
+
+	await page.setViewportSize({ width: 1023, height });
+	expect((await last.boundingBox())?.width).toBeLessThan(450);
+	// How somebody signed in comes after who it was, and the time is at the end.
+	const parts = [
+		last.getByText(en("access_log.event_login_ok")),
+		last.getByText("n1@later.example"),
+		last.getByText(en("access_log.method_code")),
+		time,
+	];
+	const tops = await Promise.all(parts.map(top));
+	expect(tops).toEqual([...new Set(tops)].sort((a, b) => a - b));
 	await expectFits(page);
 });
 
@@ -274,17 +329,17 @@ test("a public IP address has its country, with the credit that the data asks fo
 	);
 	const credit = (t: typeof en) => `${t("access_log.ip_credit")} IPinfo`;
 	await openLog(page);
-	await expect(entries(page).nth(0)).toContainText(/ · 1\.0\.0\.1 · Australia$/);
-	await expect(entries(page).nth(1)).toContainText(/ · 1\.0\.16\.1 · Japan$/);
-	await expect(entries(page).nth(2)).toContainText(/ · 192\.168\.1\.1\s*$/);
-	await expect(entries(page).nth(3)).toContainText(/ · unknown\s*$/);
+	await expect(entries(page).nth(0)).toContainText(/ 1\.0\.0\.1 · Australia$/);
+	await expect(entries(page).nth(1)).toContainText(/ 1\.0\.16\.1 · Japan$/);
+	await expect(entries(page).nth(2)).toContainText(/ 192\.168\.1\.1\s*$/);
+	await expect(entries(page).nth(3)).toContainText(/ unknown\s*$/);
 	await expect(page.getByText(credit(en))).toBeVisible();
 	const link = page.getByRole("link", { name: "IPinfo", exact: true });
 	await expect(link).toHaveAttribute("href", "https://ipinfo.io");
 	await expectFits(page);
 
 	await page.getByRole("radio", { name: "slovenčina" }).click();
-	await expect(entries(page).nth(0)).toContainText(/ · 1\.0\.0\.1 · Austrália$/);
+	await expect(entries(page).nth(0)).toContainText(/ 1\.0\.0\.1 · Austrália$/);
 	await expect(page.getByText(credit(textsOf("sk")))).toBeVisible();
 	await expectFits(page);
 

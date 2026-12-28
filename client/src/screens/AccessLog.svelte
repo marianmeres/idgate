@@ -1,8 +1,9 @@
 <!--
 	The access log, the newest record first, for those who may read it.
 
-	It is a list and not a table, because it is mostly read on a phone. There is no live view: a
-	reload shows what is new, and the screen says so.
+	From `lg` up it is a table that takes the width of the screen. Under that, as on a phone, each
+	record is a block of its own. To a screen reader it is a table either way. There is no live
+	view: a reload shows what is new, and the screen says so.
 -->
 <script lang="ts">
 	import {
@@ -29,6 +30,10 @@
 	const MAX_TEXT = 254;
 	/** Who made the data that the countries come from. A name, so it is no text of a catalog. */
 	const IP_DATA = { name: "IPinfo", url: "https://ipinfo.io" };
+	/** As wide as the blocks on a phone, but not as wide as the table. */
+	const BUTTON = "w-full lg:w-64 lg:self-center";
+
+	const headingId = $props.id();
 
 	let show = $state("everything");
 	let text = $state("");
@@ -132,14 +137,19 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	<H level={2} class="m-0 text-center">{t("access_log.heading")}</H>
+	<H level={2} id={headingId} class="m-0 text-center">{t("access_log.heading")}</H>
 	<p class="text-muted-foreground text-center text-sm">{t("access_log.note")}</p>
 
-	<form class="flex flex-col gap-4" role="search" onsubmit={submit}>
+	<form
+		class="flex flex-col gap-4 lg:flex-row lg:items-end"
+		role="search"
+		onsubmit={submit}
+	>
 		<ButtonGroupRadio
 			{options}
 			bind:value={() => show, choose}
 			aria-label={t("access_log.show")}
+			class="lg:w-auto lg:shrink-0"
 		/>
 		<FieldInput
 			bind:value={text}
@@ -151,7 +161,8 @@
 			maxlength={MAX_TEXT}
 			oninput={findSoon}
 			validate={false}
-			class="mb-0"
+			labelLeftBreakpoint={0}
+			class="mb-0 lg:grow"
 		>
 			<!-- Not as a string, which the library would write as HTML. -->
 			{#snippet label()}{t("access_log.search_label")}{/snippet}
@@ -159,11 +170,29 @@
 	</form>
 
 	{#if records.length > 0}
-		<ul class="flex flex-col gap-3" aria-busy={busy}>
-			{#each records as record, index (index)}
-				<LogEntry {record} />
-			{/each}
-		</ul>
+		<div
+			class="lg:grid lg:grid-cols-[max-content_minmax(0,1fr)_minmax(0,1fr)_fit-content(16rem)] lg:gap-x-6 lg:text-sm"
+			role="table"
+			aria-labelledby={headingId}
+			aria-busy={busy}
+		>
+			<div class="max-lg:sr-only lg:contents" role="rowgroup">
+				<div
+					class="border-border text-muted-foreground border-b border-l-4 border-l-transparent px-3 py-2 text-sm font-medium lg:col-span-full lg:grid lg:grid-cols-subgrid"
+					role="row"
+				>
+					<span role="columnheader">{t("access_log.column_time")}</span>
+					<span role="columnheader">{t("access_log.column_event")}</span>
+					<span role="columnheader">{t("access_log.column_person")}</span>
+					<span role="columnheader">{t("access_log.column_ip")}</span>
+				</div>
+			</div>
+			<div class="flex flex-col gap-3 lg:contents" role="rowgroup">
+				{#each records as record, index (index)}
+					<LogEntry {record} />
+				{/each}
+			</div>
+		</div>
 	{/if}
 	{#if hasCountry}
 		<!-- Not for decoration: the licence of the data asks for it. -->
@@ -184,13 +213,13 @@
 		class="mb-0 text-center"
 	/>
 	{#if next !== null}
-		<Button type="button" disabled={busy} onclick={() => load(next)} class="w-full">
+		<Button type="button" disabled={busy} onclick={() => load(next)} class={BUTTON}>
 			{t("access_log.older")}
 		</Button>
 	{:else if error}
-		<Button type="button" onclick={find} class="w-full">
+		<Button type="button" onclick={find} class={BUTTON}>
 			{t("access_log.retry")}
 		</Button>
 	{/if}
-	<Button variant="outline" href="./" class="w-full">{t("access_log.back")}</Button>
+	<Button variant="outline" href="./" class={BUTTON}>{t("access_log.back")}</Button>
 </div>

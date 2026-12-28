@@ -93,6 +93,11 @@ export const en: Messages = {
 	"access_log.show_everything": "Everything",
 	"access_log.show_attention": "Needs a look",
 	"access_log.search_label": "Find an address, an id or an IP address",
+	// Above the columns, where the screen has the width for a table.
+	"access_log.column_time": "Time",
+	"access_log.column_event": "Event",
+	"access_log.column_person": "Person",
+	"access_log.column_ip": "IP address",
 	// What happened.
 	"access_log.event_code_requested": "Asked for a code",
 	"access_log.event_code_unknown": "Asked for a code with an unknown address",
