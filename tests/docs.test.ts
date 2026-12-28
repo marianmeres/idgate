@@ -10,7 +10,7 @@ import { resolveOptions } from "../src/options.ts";
 import { isPasswordHash } from "../src/passwords.ts";
 import { hashToken } from "../src/tokens.ts";
 import { VERSION } from "../src/version.ts";
-import type { TestIdgate } from "./helpers.ts";
+import type { TestIdgate, TestIdgateInput } from "./helpers.ts";
 import {
 	createCookieJar,
 	createTestLogger,
@@ -336,7 +336,8 @@ describe("docs/api.md", () => {
 	 */
 	async function readRoutes(): Promise<Map<string, string[]>> {
 		const routes = new Map<string, string[]>();
-		await withTestIdgate({ options: { passwords: true } }, async ({ idgate }) => {
+		const options = { passwords: true, logGroups: ["board"] };
+		await withTestIdgate({ options }, async ({ idgate }) => {
 			const { basePath } = idgate.options;
 			const byPath = Map.groupBy(idgate.app.routes(), ({ route }) =>
 				route
@@ -374,7 +375,10 @@ describe("docs/api.md", () => {
 // --- the answers ------------------------------------------------------------------------
 
 /** An instance whose answers are the ones that the documents show. */
-const withShown = async (body: (t: TestIdgate) => Promise<void>): Promise<void> =>
+const withShown = async (
+	body: (t: TestIdgate) => Promise<void>,
+	options: TestIdgateInput["options"] = {},
+): Promise<void> =>
 	withTestIdgate(
 		{
 			people: "id;email;name;groups\nm-7k3q9x2a;jana@example.com;Jana Nová;board\n",
@@ -385,6 +389,7 @@ const withShown = async (body: (t: TestIdgate) => Promise<void>): Promise<void> 
 				passwords: true,
 				supportEmail: "help@example.com",
 				mainSiteUrl: "https://example.com",
+				...options,
 			},
 		},
 		body,
@@ -449,6 +454,28 @@ describe("the answers in the documents are the real ones", () => {
 			const taken = await answer(t.post("/api/password/verify", known));
 			assert.deepEqual(shownFor("POST /api/password/verify"), [taken, notTaken]);
 		}));
+
+	test("of what a reader of the log asks", () =>
+		withShown(
+			async (t) => {
+				for (const email of ["jana@example.org", "jnaa@example.com"]) {
+					await answer(t.post("/api/otp/request", { email }));
+				}
+				const jar = await signInAs(t, EMAIL);
+				const section = under(API, "### `GET /api/log`");
+				const [address] = inCode(section).filter((code) => code.includes("?"));
+				const asked = address?.replace("GET ", "") ?? "";
+				const log = await answer(t.fetch(asked, { jar }));
+				assert.deepEqual(shownFor("GET /api/log"), [log]);
+
+				const { logUrl } = (await answer(t.fetch("/api/whoami", { jar }))) as {
+					logUrl?: string;
+				};
+				const whoami = under(API, "### `GET /api/whoami`");
+				assert.ok(whoami.includes(`"logUrl": "${logUrl}"`), logUrl);
+			},
+			{ logGroups: ["board"] },
+		));
 });
 
 // --- the example ------------------------------------------------------------------------

@@ -22,6 +22,7 @@
 	import { onMount, tick } from "svelte";
 	import type { TranslateFn } from "../../../src/i18n/core.ts";
 	import { errorText, httpStatus } from "../lib/errors.ts";
+	import { escapeHtml } from "../lib/html.ts";
 	import { i18n, renamedT, t } from "../lib/i18n.svelte.ts";
 	import { requestCode, signInWithPassword, verifyCode } from "../lib/session.ts";
 	import type { BootPayload, SignInMethod } from "../lib/types.ts";
@@ -193,13 +194,8 @@
 		emailInput?.focus();
 	}
 
-	// The library's form writes two of its texts as HTML: its error, and the line with the
-	// address, which it puts in bold. A deployment may have texts of its own there, and a text
-	// is never markup, so both are escaped first.
-	function escapeHtml(text: string): string {
-		return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-	}
-
+	// The library's form writes two of its texts as HTML, so both are escaped: its error, and
+	// the line with the address, which it puts in bold.
 	const otpT = renamedT("email_verify_form.", "otp.", EMAIL_VERIFY_FORM_MESSAGES_EN);
 	const formT: TranslateFn = (key, values, fallback) => {
 		if (key !== "email_verify_form.subheading") return otpT(key, values, fallback);

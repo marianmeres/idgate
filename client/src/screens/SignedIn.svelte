@@ -1,7 +1,8 @@
 <!--
 	Who is signed in, the way on when there is one, and signing out.
 
-	The link to the main site is below every screen, in the footer.
+	Whoever may read the access log has a link to it here. The link to the main site is below
+	every screen, in the footer.
 -->
 <script lang="ts">
 	import { Button, DismissibleMessage, H } from "@marianmeres/stuic";
@@ -14,9 +15,10 @@
 		identity: Identity;
 		/** Where the person came from, as the server gave it: it has checked the address. */
 		redirect: string | null;
+		mayReadLog: boolean;
 	}
 
-	const { identity, redirect }: Props = $props();
+	const { identity, redirect, mayReadLog }: Props = $props();
 
 	let busy = $state(false);
 	/** Why signing out failed. A function, so that its text follows the language. */
@@ -51,6 +53,11 @@
 	{#if redirect}
 		<Button intent="primary" href={redirect} class="w-full">
 			{t("signed_in.continue")}
+		</Button>
+	{/if}
+	{#if mayReadLog}
+		<Button variant="outline" href="./log" class="w-full">
+			{t("access_log.heading")}
 		</Button>
 	{/if}
 	<Button

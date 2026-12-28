@@ -3,8 +3,8 @@
  *
  * The first part of a key says where its text is shown: `app.*` everywhere, `login.*` and
  * `otp.*` on the two steps of signing in with a code, `password.*` where a password signs in,
- * `signed_in.*` once that is done, `common.*` and `error.*` on any screen, `mail.*` in the
- * mail. A text with a count is one key per plural form (`_one`, `_other`). `sk.ts` has the
+ * `signed_in.*` once that is done, `access_log.*` on the screen with the access log, `common.*`
+ * and `error.*` on any screen, `mail.*` in the mail. A text with a count is one key per plural form (`_one`, `_other`). `sk.ts` has the
  * same keys, and a test holds the two together.
  *
  * The page is built from this same file, so nothing here may import a Node module.
@@ -78,6 +78,49 @@ export const en: Messages = {
 	// While the browser is on its way back to the app the person came from.
 	"signed_in.redirecting": "Taking you back…",
 	"signed_in.sign_out": "Sign out",
+
+	// The screen with the access log, for the people of `logGroups`: its heading, which is also
+	// the link to it on the signed-in screen, and the way back there.
+	"access_log.heading": "Sign-in log",
+	"access_log.back": "Back",
+	// For somebody who is signed in and is not one of them.
+	"access_log.forbidden": "{name} ({email}) may not read the sign-in log.",
+	"access_log.note":
+		"The newest is first. Times are in your time zone, and names are those of today. Reload the page to see what is new.",
+	// The switch between all records and those of a failed sign-in or an address of nobody's:
+	// what a screen reader calls it, and its options.
+	"access_log.show": "What to show",
+	"access_log.show_everything": "Everything",
+	"access_log.show_attention": "Needs a look",
+	"access_log.search_label": "Find an address, an id or an IP address",
+	// What happened.
+	"access_log.event_code_requested": "Asked for a code",
+	"access_log.event_code_unknown": "Asked for a code with an unknown address",
+	"access_log.event_login_ok": "Signed in",
+	"access_log.event_login_failed": "Failed to sign in",
+	"access_log.event_logout": "Signed out",
+	// How somebody signed in, or why they did not.
+	"access_log.method_code": "With a code by email",
+	"access_log.method_password": "With a password",
+	"access_log.reason_wrong_code": "The code was wrong.",
+	"access_log.reason_wrong_password": "The password was wrong.",
+	"access_log.reason_no_code": "This browser had no code for this address.",
+	"access_log.reason_expired": "The code had expired.",
+	"access_log.reason_exhausted": "There were too many wrong attempts at the code.",
+	"access_log.reason_no_password": "This person has no password.",
+	"access_log.reason_unknown": "The address is nobody's.",
+	// In the place of an address, when none was typed.
+	"access_log.no_address": "No address",
+	// Below the records.
+	"access_log.older": "Older",
+	"access_log.loading": "Loading…",
+	"access_log.empty": "There is nothing to show.",
+	"access_log.end": "There is nothing older.",
+	// A search looks through a part of a long log at a time.
+	"access_log.nothing_yet":
+		"Nothing was found in this part of the log. There are older parts to look through.",
+	"access_log.failed": "The log could not be read. Try again in a moment.",
+	"access_log.retry": "Try again",
 
 	// The switch between light and dark: what a screen reader calls it, and its options.
 	// `system` does as the device does.

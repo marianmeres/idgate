@@ -11,7 +11,8 @@ question for an app: **who does this request belong to?** So no app needs a sign
 
 - It says who somebody is, with a list of groups. **What they may do is each app's decision.**
 - Who exists is in CSV files, or in a source of your own. Taking a row out works at once.
-- There is no database. idgate stores nothing but an access log, and that only if you want one.
+- There is no database. idgate stores nothing but an access log, and that only if you want one. The
+  people of a group that you name [can read it on the page](./docs/configuration.md#reading-it-on-the-page).
 - It has no sign-up, no sign-in with Google or the like, and no screen to manage people.
 - A deployment without a mail server can turn
   [passwords](./docs/configuration.md#the-passwords) on. The operator sets them with
@@ -128,8 +129,9 @@ export function createExampleApp({ mountPath, kit }: ExampleAppOptions): Demino 
 	const app = demino(mountPath, [noStore, identify(kit)], { logger: console });
 
 	app.get("/", (req, _info, ctx) => {
-		const { identity, loginUrl, logoutUrl } = identityAnswerOf(ctx);
-		if (identity !== null) return homePage(mountPath, identity, logoutUrl);
+		const answer = identityAnswerOf(ctx);
+		const { identity, loginUrl } = answer;
+		if (identity !== null) return homePage(mountPath, identity, answer);
 		// … a script whose token is nobody's gets a 401 here
 		const location = loginAddress(loginUrl, ctx.url.href);
 		return new Response(null, { status: 302, headers: { location } });

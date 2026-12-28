@@ -12,6 +12,7 @@ something has leaked.
 - [Where idgate sends a browser](#where-idgate-sends-a-browser)
 - [Which requests are taken](#which-requests-are-taken)
 - [The page and the mail](#the-page-and-the-mail)
+- [The access log on the page](#the-access-log-on-the-page)
 - [What the apps are told](#what-the-apps-are-told)
 - [What an app has to look after](#what-an-app-has-to-look-after)
 - [While idgate is down](#while-idgate-is-down)
@@ -156,6 +157,27 @@ So a link to your idgate cannot be used to send people to a site of somebody els
   the path out of the `Disallow` rules of the site's `robots.txt`: a search engine that may not fetch the
   page does not see the header, and can list the bare address when something links to it.
 
+## The access log on the page
+
+Nobody can read [the access log](./configuration.md#reading-it-on-the-page) over the web until `logGroups`
+names a group. Think of these before you do:
+
+- **It lists everybody**: the address and the IP address of each person who signed in, and whatever
+  strangers typed in place of an address.
+- **Whoever can read the mail of one person in the group can read all of it**, because they can sign in as
+  that person. So keep the group small. Its people need no other right, and it can be a group that no app
+  asks for.
+- **Every app of the host gets the session of such a person** when they open it, and
+  [could ask for the log with it](#every-app-of-the-host-gets-the-session). That is one more reason to have
+  only apps there that you trust.
+- **Only the session of a person opens it.** An access token does not, whatever groups its agent is in. A
+  page of another origin gets no leave to read the answer, not even one of `allowedOrigins`.
+- The answer is not to be stored by a browser or a proxy. The address of the screen is no secret: whoever
+  may not read the log gets the page there, and no record.
+- What a stranger typed is shown as text, and never as markup.
+- One request looks through 4 MiB of the files at most, so a search does not keep the server busy.
+- **Reading it is not recorded.** The log says who signed in, and not who looked.
+
 ## What the apps are told
 
 - **No secret is shared between an app and idgate.** The cookie or the token is the proof, and the answer
@@ -209,7 +231,7 @@ takes that for "nobody".
   enough. Protect it as you protect the server.
 - `.env` has the `SESSION_SECRET` and the password of the mail server.
 - The access log has addresses of people, and where they came from. `LOG_RETENTION_MONTHS` says how long it
-  is kept.
+  is kept, and `LOG_GROUPS` who may read it [on the page](#the-access-log-on-the-page): nobody without it.
 - `MAIL_TRANSPORT=log` writes the codes into the log of the program. Whoever reads it can sign in as
   anybody, so it is for development only.
 
@@ -251,6 +273,9 @@ When the file got out, do that for everybody in it.
 
 Take the row out until the person has the mailbox back. Whoever was in it may have signed in, and that
 session is one [as above](#a-session-cookie). The access log has every sign-in with its client address.
+
+When the person may read [the access log on the page](#the-access-log-on-the-page), whoever was in the
+mailbox may have read that too: the addresses of everybody who signed in.
 
 ## What idgate does not do
 

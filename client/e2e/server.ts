@@ -49,6 +49,7 @@ const site = await startExampleSite({
 	port: Number(new URL(origin()).port),
 	configDir: configDir(),
 	logDir: logDir(),
+	logGroups: ["board"],
 	mail,
 	passwords: true,
 	supportEmail: SUPPORT_EMAIL,

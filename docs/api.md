@@ -199,6 +199,7 @@ interface IdentityAnswer {
 	identity: Identity | null; // null is nobody
 	loginUrl: string;
 	logoutUrl: string;
+	logUrl?: string; // only for a person who may read the access log
 	setCookies: string[]; // pass each on to the browser
 }
 
@@ -223,7 +224,7 @@ has an app that uses all of it.
 | `identify`               | `identify(kit)`: middleware that asks once for each request, and passes the cookies of the answer on. Nobody passes as well                          |
 | `requireIdentity`        | `requireIdentity({ kind, groups })`: middleware that lets only somebody through, of this kind and in at least one of these groups. Both are optional |
 | `identityOf`             | `identityOf(ctx)`: whom the request belongs to, or `null`                                                                                            |
-| `identityAnswerOf`       | `identityAnswerOf(ctx)`: the whole answer, for its `loginUrl` and `logoutUrl`                                                                        |
+| `identityAnswerOf`       | `identityAnswerOf(ctx)`: the whole answer, for its `loginUrl`, `logoutUrl` and `logUrl`                                                              |
 | `RequireIdentityOptions` | Type: what `requireIdentity` takes                                                                                                                   |
 
 `identify` goes first. Without it the other three throw, so that a mistake is a `500` and never
@@ -257,7 +258,9 @@ Every path is under the path of `publicUrl`. With `https://example.com/id` the f
 | `POST /api/otp/request`     | the page              | [Asks for a code](#post-apiotprequest)                                            |
 | `POST /api/otp/verify`      | the page              | [Signs in with it](#post-apiotpverify)                                            |
 | `POST /api/password/verify` | the page              | [Signs in with a password](#post-apipasswordverify)                               |
+| `GET /api/log`              | the page              | [A part of the access log](#get-apilog)                                           |
 | `GET /`                     | people                | The page                                                                          |
+| `GET /log`                  | people                | The page, with [the access log](./configuration.md#reading-it-on-the-page)        |
 | `GET /theme.css`            | the page              | [The colours](./configuration.md#colours-and-fonts), and the deployment's own CSS |
 | `GET /favicon.svg`          | the page              | The deployment's icon, or the one of the package                                  |
 | `GET /public/*`             | the page              | The files of `public/` in the configuration directory                             |
@@ -268,7 +271,8 @@ Every path is under the path of `publicUrl`. With `https://example.com/id` the f
 their shape. The other routes under `/api` belong to idgate's own page and change with it.
 
 The routes of a way to sign in are there only in an instance that has it: the two under `/api/otp`
-need `mail`, and the one under `/api/password` needs `passwords`. Elsewhere they are a `404`.
+need `mail`, and the one under `/api/password` needs `passwords`. The two of the access log need
+`logGroups`. Elsewhere they are a `404`.
 
 - An answer under `/api` is JSON, and is not to be stored.
 - Every answer [tells search engines](./security.md#the-page-and-the-mail) not to list it.
@@ -282,7 +286,10 @@ An error is `{ "error": "<text>" }` with one of these statuses:
 | Status | `error`                  | Meaning                                                                                                             |
 | ------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `400`  | `invalid_email`          | The address is not one                                                                                              |
+| `400`  | `invalid_query`          | A parameter in the address makes no sense                                                                           |
 | `400`  |                          | The body is not a JSON object                                                                                       |
+| `401`  | `unauthorized`           | Nobody is signed in, and the route is for somebody who is                                                           |
+| `403`  | `forbidden`              | The person who is signed in may not read this                                                                       |
 | `403`  |                          | The request does not come from a page that may send it                                                              |
 | `404`  | `client_missing`         | The page is not built, and only the API is there                                                                    |
 | `404`  |                          | There is no such path                                                                                               |
@@ -327,6 +334,9 @@ a renewed session, which the app passes on. For a person who has signed in:
 	"logoutUrl": "https://example.com/id/api/logout"
 }
 ```
+
+For a person who may [read the access log](./configuration.md#reading-it-on-the-page) the answer also has
+`logUrl`, the address where they do: `"logUrl": "https://example.com/id/log"`.
 
 A page of idgate's own origin or of `allowedOrigins` can ask as well, with the browser's credentials.
 The browser's `OPTIONS` before such a request is answered, and does not allow an `Authorization`
@@ -375,6 +385,8 @@ What the page needs before it draws anything. It takes the address to come back 
 - `logo` has addresses that start from the page, and is `null` without a logo. So is its `dark`.
 - `identity` is the person who is signed in. It is never an agent: this route and the next three look
   at the cookie only.
+- `logUrl` is there only when that person may read the access log, as in
+  [`GET /api/whoami`](#get-apiwhoami).
 - `redirect` is where to go once somebody is signed in: the `return`, when
   [it is an address to go to](./security.md#where-idgate-sends-a-browser), or `null`.
 
@@ -413,6 +425,8 @@ the session cookie:
 }
 ```
 
+It also has `logUrl` when the person may read the access log, as in [`GET /api/boot`](#get-apiboot).
+
 Otherwise it is a `401`, whatever the reason. It says how many attempts the code has left, `0` when
 there is no code to try:
 
@@ -441,6 +455,8 @@ session cookie:
 }
 ```
 
+It also has `logUrl` when the person may read the access log, as in [`GET /api/boot`](#get-apiboot).
+
 Otherwise it is a `401`, and says no more:
 
 ```json
@@ -452,3 +468,51 @@ nobody's, and takes the same time. A try is counted against
 [the limits](./security.md#passwords) before the password is looked at, right or wrong.
 
 It is taken only from idgate's own page. Errors: `400 invalid_email`, `403`, `429`, `500`, `503`.
+
+### `GET /api/log`
+
+Some records of [the access log](./configuration.md#the-access-log), the newest first. It is there only in
+an instance that has [`logGroups`](./configuration.md#reading-it-on-the-page), for a person who is signed
+in and is in one of them. It looks at the cookie only, so an access token opens nothing.
+
+`GET /api/log?kind=login_ok,otp_unknown&limit=2`:
+
+```json
+{
+	"records": [
+		{
+			"time": "2026-12-18T12:00:00.000Z",
+			"event": "login_ok",
+			"email": "jana@example.com",
+			"ip": "198.51.100.10",
+			"id": "m-7k3q9x2a",
+			"method": "code",
+			"name": "Jana Nová"
+		},
+		{
+			"time": "2026-12-18T12:00:00.000Z",
+			"event": "otp_requested",
+			"email": "jnaa@example.com",
+			"ip": "198.51.100.10",
+			"known": false
+		}
+	],
+	"next": "2026-12:122"
+}
+```
+
+A record is as it was written, but for `name`. That is what the person is called today, and it is there
+when the `id` of the record is still a person's, or its address when the record has no `id`.
+
+| Parameter | What it is                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `q`       | A text of up to 254 characters that the address, the id or the IP address has in it. Letter case does not matter               |
+| `kind`    | Events, separated by commas. Besides those of the log there is `otp_unknown`: a code was asked for with an address of nobody's |
+| `limit`   | How many records at most, 1 to 100, and 50 unless it is said                                                                   |
+| `before`  | The `next` of the answer before, for older records                                                                             |
+
+`next` is `null` when nothing older is there. **An answer can have fewer records than `limit`, or none,
+and still have a `next`**: one request looks through 4 MiB of the files at most, and the next one goes on
+from there.
+
+Errors: `400 invalid_query`, `401`, `403`, `500`, `503`.

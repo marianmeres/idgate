@@ -41,12 +41,13 @@ The answer is a `200` with a JSON object, whoever is calling:
 }
 ```
 
-| Field       | Type             | Meaning                                                           |
-| ----------- | ---------------- | ----------------------------------------------------------------- |
-| `contract`  | `1`              | The version of this contract                                      |
-| `identity`  | object or `null` | Whom the request belongs to. `null` is nobody                     |
-| `loginUrl`  | string           | Where to [send a person to sign in](#sending-a-person-to-sign-in) |
-| `logoutUrl` | string           | Where a page [signs a person out](#signing-a-person-out)          |
+| Field       | Type                 | Meaning                                                            |
+| ----------- | -------------------- | ------------------------------------------------------------------ |
+| `contract`  | `1`                  | The version of this contract                                       |
+| `identity`  | object or `null`     | Whom the request belongs to. `null` is nobody                      |
+| `loginUrl`  | string               | Where to [send a person to sign in](#sending-a-person-to-sign-in)  |
+| `logoutUrl` | string               | Where a page [signs a person out](#signing-a-person-out)           |
+| `logUrl`    | string, or not there | Where the person can [read who signed in](#a-link-to-the-sign-ins) |
 
 An identity has all of these:
 
@@ -155,6 +156,20 @@ origin or of `allowedOrigins`, and only the browser can drop the cookie. A link 
 `GET` there is a `405`.
 
 An agent does not sign out. Its token works until it is taken back in idgate.
+
+### A link to the sign-ins
+
+One sign-in covers every app of the site, so the log of it is idgate's, and so is
+[the screen that shows it](./configuration.md#reading-it-on-the-page). `logUrl` is the address of that
+screen, for a browser. It is in the answer only when the identity may read the log, which idgate's
+operator decides. So an app shows a link when there is a `logUrl`, and asks for nothing more:
+
+```js
+if (logUrl) menu.append(link("Sign-ins", logUrl));
+```
+
+Most answers do not have it, and the ones above are among them. An idgate before this field never
+sends it. The records themselves are not for the apps: no route gives them to an app's server.
 
 ## An app on another host of the site
 

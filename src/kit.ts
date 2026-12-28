@@ -45,6 +45,11 @@ export interface IdentityAnswer {
 	loginUrl: string;
 	/** Where a page sends a `POST`, with the browser's credentials, to sign a person out. */
 	logoutUrl: string;
+	/**
+	 * idgate's screen with the sign-ins of the site, for a browser. It is there only when
+	 * `identity` may read them, so an app shows a link to it when there is one.
+	 */
+	logUrl?: string;
 	/** Every `Set-Cookie` of the answer. Pass each on to the browser. */
 	setCookies: string[];
 }
@@ -225,7 +230,7 @@ function requestHeaders({ cookie, authorization }: Credentials): Headers {
  * Anything else throws: it must be read neither as nobody nor as somebody.
  */
 function readAnswer(body: unknown, setCookies: string[]): IdentityAnswer {
-	const { contract, identity, loginUrl, logoutUrl } = fieldsOf(body);
+	const { contract, identity, loginUrl, logoutUrl, logUrl } = fieldsOf(body);
 	if (contract !== CONTRACT_VERSION) {
 		throw new Error(
 			`The answer's contract is ${JSON.stringify(contract)}, and not ${CONTRACT_VERSION}`,
@@ -238,6 +243,9 @@ function readAnswer(body: unknown, setCookies: string[]): IdentityAnswer {
 		identity: identity === null ? null : readIdentity(identity),
 		loginUrl,
 		logoutUrl,
+		// Without it, or with something else in its place, there is no link. Who is calling
+		// does not depend on it.
+		...(typeof logUrl === "string" && { logUrl }),
 		setCookies,
 	};
 }

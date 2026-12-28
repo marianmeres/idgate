@@ -16,6 +16,8 @@ class Boot {
 	payload: BootPayload | null = $state.raw(null);
 	/** Who is signed in. The answer says it first, and signing in and out change it. */
 	identity: Identity | null = $state.raw(null);
+	/** Whether that person may read the log. Every answer that says who it is says this too. */
+	mayReadLog: boolean = $state(false);
 	/** Whether the person signed out on this page, and nobody has signed in on it since. */
 	signedOut: boolean = $state(history.state?.[SIGNED_OUT] === true);
 	/** Whether the page cannot start. */
@@ -25,8 +27,9 @@ class Boot {
 	 * Takes over who has signed in, or with `null` that the person signed out. The history
 	 * keeps the latter, so that a reload still says it and a page that is opened anew does not.
 	 */
-	changeIdentity(identity: Identity | null): void {
+	changeIdentity(identity: Identity | null, mayReadLog = false): void {
 		this.identity = identity;
+		this.mayReadLog = mayReadLog;
 		this.signedOut = identity === null;
 		history.replaceState({ [SIGNED_OUT]: this.signedOut }, "");
 	}
@@ -50,6 +53,7 @@ export async function start(): Promise<void> {
 			throw new Error("This is not idgate's answer");
 		i18n.start(payload);
 		boot.identity = payload.identity;
+		boot.mayReadLog = payload.logUrl !== undefined;
 		boot.payload = payload;
 	} catch (err) {
 		console.error("idgate could not start", err);

@@ -167,6 +167,7 @@ describe("defaults", () => {
 		const o = resolved();
 		assert.equal(o.identities, null);
 		assert.equal(o.logDir, null);
+		assert.deepEqual(o.logGroups, []);
 		assert.equal(o.onAccess, null);
 		assert.deepEqual(o.languages, ["en", "sk"]);
 		assert.equal(o.defaultLanguage, "en");
@@ -209,6 +210,7 @@ describe("defaults", () => {
 		const input = base({
 			identities,
 			logDir: "/nonexistent/idgate/log",
+			logGroups: ["Board", " it-ops ", "board"],
 			onAccess,
 			languages: ["sk", "en"],
 			defaultLanguage: "en",
@@ -231,6 +233,7 @@ describe("defaults", () => {
 		assert.equal(o.mail.from, "idgate@example.com");
 		assert.equal(o.identities, identities);
 		assert.equal(o.logDir, "/nonexistent/idgate/log");
+		assert.deepEqual(o.logGroups, ["board", "it-ops"]);
 		assert.equal(o.onAccess, onAccess);
 		assert.deepEqual(o.languages, ["sk", "en"]);
 		assert.equal(o.defaultLanguage, "en");
@@ -278,6 +281,8 @@ describe("defaults", () => {
 			assert.equal(resolved({ mainSiteUrl: none }).mainSiteUrl, null);
 		}
 		assert.equal(resolved({ logDir: null }).logDir, null);
+		assert.deepEqual(resolved({ logGroups: null as never }).logGroups, []);
+		assert.deepEqual(resolved({ logGroups: [], logDir: null }).logGroups, []);
 		assert.equal(resolved({ cookieDomain: null }).cookieDomain, null);
 		assert.equal(resolved({ clientIpHeader: null }).clientIpHeader, null);
 		assert.equal(resolved({ onAccess: null as never }).onAccess, null);
@@ -505,6 +510,21 @@ describe("refused settings", () => {
 		// beside it, with a name that starts the same way
 		const beside = `${CONFIG_DIR}-log`;
 		assert.equal(resolved({ logDir: beside }).logDir, beside);
+	});
+
+	test("groups that read the log, when there are no files to read", () => {
+		const logGroups = ["board"];
+		for (const logDir of [undefined, null]) {
+			assert.match(refuses({ logGroups, logDir }, "logGroups"), /"logDir"/);
+		}
+	});
+
+	test("a group that nobody could be in", () => {
+		const logDir = `${CONFIG_DIR}-log`;
+		for (const group of ["", " ", "a board", "board,staff", "výbor", null, 7]) {
+			refuses({ logDir, logGroups: ["board", group as string] }, "logGroups");
+		}
+		refuses({ logDir, logGroups: "board" as never }, "logGroups");
 	});
 
 	test("a theme's name that is a path, or not a name", () => {

@@ -80,6 +80,12 @@ export function normalizeGroups(cell: string): string[] {
 	return [...new Set(groupWords(cell).filter((word) => GROUP_NAME.test(word)))];
 }
 
+/** The one group name that `value` is, in lower case, or `null` when it is anything else. */
+export function normalizeGroup(value: unknown): string | null {
+	const name = typeof value === "string" ? value.trim().toLowerCase() : "";
+	return GROUP_NAME.test(name) ? name : null;
+}
+
 /** Whether {@link normalizeGroups} leaves something of `cell` out. */
 export function hasInvalidGroup(cell: string): boolean {
 	return groupWords(cell).some((word) => !GROUP_NAME.test(word));

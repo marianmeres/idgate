@@ -5,6 +5,7 @@
  * | Path | What answers it | How long a browser keeps it |
  * | --- | --- | --- |
  * | `/` | `index.html` of the build | it asks again each time |
+ * | `/log` | the same, in an instance that has `logGroups` | it asks again each time |
  * | `/assets/*` | the build's files, which are named after their content | for good |
  * | `/favicon.svg` | the deployment's own, else the build's | it asks again each time |
  * | `/<name>.<extension>` | a file at the top of the build | it asks again each time |
@@ -26,6 +27,13 @@ import type { ResolvedOptions } from "./options.ts";
 
 /** The part of `configDir` that any visitor may fetch, and the path it is served under. */
 export const PUBLIC_DIR = "public";
+
+/**
+ * Where the page shows the access log. It is an address of its own, for an app to link to and
+ * for a bookmark. There is no slash after it, so the page's relative addresses lead to the same
+ * places from here as from `/`.
+ */
+export const LOG_PAGE_PATH = "/log";
 
 const PAGE_FILE = "index.html";
 const ASSETS_DIR = "assets";
@@ -84,7 +92,7 @@ export const PUBLIC_FILE_HEADERS: Readonly<Record<string, string>> = {
  * `client_missing`, and one warning says so now.
  */
 export function registerClientRoutes(app: Demino, o: ResolvedOptions): void {
-	const { basePath, clientDir, configDir, logger } = o;
+	const { basePath, clientDir, configDir, logger, logGroups } = o;
 
 	const page = join(clientDir, PAGE_FILE);
 	if (!existsSync(page)) {
@@ -108,19 +116,31 @@ export function registerClientRoutes(app: Demino, o: ResolvedOptions): void {
 		headers: PUBLIC_FILE_HEADERS,
 	};
 
-	app.get("/", async (req) => {
-		const { pathname, search } = new URL(req.url);
-		// The router takes `/id` for `/id/`, but the page's relative addresses need the slash.
-		if (basePath !== "" && pathname === basePath) {
-			return new Response(null, {
-				status: 301,
-				headers: { location: `${basePath}/${search}` },
-			});
-		}
+	async function servePage(req: Request): Promise<Response> {
 		const response = await serveStatic(req, top);
 		if (response.status === 404) throw createHttpError(404, "client_missing");
 		return orThrow(response);
+	}
+
+	app.get("/", (req) => {
+		const { pathname, search } = new URL(req.url);
+		// The router takes `/id` for `/id/`, but the page's relative addresses need the slash.
+		if (basePath !== "" && pathname === basePath) {
+			return movedTo(`${basePath}/${search}`);
+		}
+		return servePage(req);
 	});
+	if (logGroups.length > 0) {
+		app.get(LOG_PAGE_PATH, (req) => {
+			const { pathname, search } = new URL(req.url);
+			// And here they need that there is none.
+			if (pathname.endsWith("/")) {
+				return movedTo(`${basePath}${LOG_PAGE_PATH}${search}`);
+			}
+			// Whoever may not read the log gets the page as well. It holds nothing of the log.
+			return servePage(new Request(new URL(`${basePath}/`, req.url), req));
+		});
+	}
 	app.get(`/${PUBLIC_DIR}/*`, (req) => serveFile(req, publicFiles));
 	app.get(`/${ASSETS_DIR}/*`, (req) => serveFile(req, assets));
 	app.get(`/${FAVICON_FILE}`, (req) =>
@@ -140,6 +160,10 @@ async function serveFile(
 		if (response.status !== 301 && response.status !== 404) return orThrow(response);
 	}
 	throw createHttpError(404);
+}
+
+function movedTo(location: string): Response {
+	return new Response(null, { status: 301, headers: { location } });
 }
 
 /** A refusal is plain text here. Thrown, it becomes JSON as every other error does. */

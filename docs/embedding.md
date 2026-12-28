@@ -179,6 +179,16 @@ idgate waits for the function, and a session begins only when it is done without
 sign-in that the app could not write down does not happen. Let the function throw when it fails, and
 do not let it hang.
 
+**An app without such a log** can leave it to idgate. With `logDir` and `logGroups` the page of idgate has
+[a screen with the sign-ins](./configuration.md#reading-it-on-the-page), at
+`https://example.com/docs/id/log`, for the people of the groups that you name:
+
+```ts
+createIdgate({ ...options, logDir: "./log", logGroups: ["board"] });
+```
+
+The kit's answer about such a person has the address of that screen as `logUrl`, for a link in the app.
+
 ## Switching to a site's idgate
 
 Later the app becomes a part of a site that has an idgate, at `https://example.com/id/`. Set one
@@ -199,6 +209,10 @@ What has to be right in the site before that:
 - **The groups are there** that the app asks for.
 - **The passwords come along**, when the app had them. The site's idgate has `passwords` on, and the
   rows of `passwords.csv` with the same ids: a hash works wherever it is.
+- **The sign-ins are in the site's log** from then on. Nobody calls the app's `onAccess` any more, so a
+  screen of the app that showed them has no new ones. The operator of the site can turn on
+  [the one of idgate](./configuration.md#reading-it-on-the-page), and the app links to it when the answer
+  has a [`logUrl`](./contract.md#a-link-to-the-sign-ins).
 - An app on another host than idgate needs
   [two settings of the site's idgate](./deploy.md#apps-on-other-hosts-of-the-site).
 

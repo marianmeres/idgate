@@ -10,7 +10,7 @@
 import { api } from "./api.ts";
 import { boot } from "./boot.svelte.ts";
 import { httpBody, httpStatus } from "./errors.ts";
-import type { Identity } from "./types.ts";
+import type { SignInAnswer } from "./types.ts";
 
 /** What comes of trying a code. With no attempts left, the code cannot be used any more. */
 export type VerifyResult = { ok: true } | { ok: false; attemptsRemaining: number };
@@ -32,11 +32,7 @@ export async function requestCode(email: string, lang: string): Promise<void> {
  */
 export async function verifyCode(email: string, code: string): Promise<VerifyResult> {
 	try {
-		const { identity } = await api.post<{ identity: Identity }>("api/otp/verify", {
-			email,
-			code,
-		});
-		boot.changeIdentity(identity);
+		signedInAs(await api.post<SignInAnswer>("api/otp/verify", { email, code }));
 		return { ok: true };
 	} catch (err) {
 		if (httpStatus(err) !== 401) throw err;
@@ -56,16 +52,17 @@ export async function signInWithPassword(
 	password: string,
 ): Promise<boolean> {
 	try {
-		const { identity } = await api.post<{ identity: Identity }>(
-			"api/password/verify",
-			{ email, password },
-		);
-		boot.changeIdentity(identity);
+		const body = { email, password };
+		signedInAs(await api.post<SignInAnswer>("api/password/verify", body));
 		return true;
 	} catch (err) {
 		if (httpStatus(err) !== 401) throw err;
 		return false;
 	}
+}
+
+function signedInAs({ identity, logUrl }: SignInAnswer): void {
+	boot.changeIdentity(identity, logUrl !== undefined);
 }
 
 /**

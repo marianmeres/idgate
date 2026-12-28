@@ -2,17 +2,29 @@
 	The page. It is blank until the server has answered, so that the first thing drawn is in
 	the deployment's look and in the right language.
 
-	It has two screens, and shows the one or the other by whether somebody is signed in. When the
-	person came from an app, this is also where they are sent back.
+	What it shows goes by whether somebody is signed in. When the person came from an app, this
+	is also where they are sent back.
+
+	The access log has an address of its own, `./log`, and is the same page. Whoever is not
+	signed in does so there, and then has the log. Nobody is sent on from it.
 -->
 <script lang="ts">
 	import Footer from "./components/Footer.svelte";
 	import Mark from "./components/Mark.svelte";
+	import { isLogAddress } from "./lib/access-log.ts";
 	import { boot } from "./lib/boot.svelte.ts";
 	import { i18n, t } from "./lib/i18n.svelte.ts";
 	import { mayReturnNow, noteReturn } from "./lib/return.ts";
+	import AccessLog from "./screens/AccessLog.svelte";
+	import LogForbidden from "./screens/LogForbidden.svelte";
 	import SignedIn from "./screens/SignedIn.svelte";
 	import SignIn from "./screens/SignIn.svelte";
+
+	/** Which of its two addresses the page has. It does not change while the page is there. */
+	const isLog = isLogAddress(location.pathname);
+	const title = $derived(
+		isLog ? `${t("access_log.heading")} – ${t("app.title")}` : t("app.title"),
+	);
 
 	/** Whether the browser is on its way to the app, and only waits for the app's answer. */
 	let isLeaving = $state(false);
@@ -25,7 +37,7 @@
 	// the page is drawn, so the signed-in screen does not flash up on the way.
 	$effect.pre(() => {
 		const { identity, payload } = boot;
-		if (!identity || !payload?.redirect) return;
+		if (isLog || !identity || !payload?.redirect) return;
 		const { redirect } = payload;
 
 		if (identity !== payload.identity) {
@@ -51,7 +63,7 @@
 <svelte:window onpageshow={startOver} />
 
 <svelte:head>
-	<title>{t("app.title")}</title>
+	<title>{title}</title>
 </svelte:head>
 
 {#if boot.failed}
@@ -59,8 +71,12 @@
 		<p role="alert">{t("error.boot")}</p>
 	</main>
 {:else if boot.payload}
+	<!-- The log is long, and stays where it is while it changes. -->
 	<div
-		class="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-8 px-4 py-8"
+		class={[
+			"mx-auto flex min-h-dvh w-full flex-col gap-8 px-4 py-8",
+			isLog && boot.identity ? "max-w-md" : "max-w-sm justify-center",
+		]}
 	>
 		<header class="text-center">
 			<h1><Mark /></h1>
@@ -68,8 +84,18 @@
 		<main>
 			{#if isLeaving}
 				<p class="text-center" role="status">{t("signed_in.redirecting")}</p>
+			{:else if boot.identity && isLog}
+				{#if boot.mayReadLog}
+					<AccessLog />
+				{:else}
+					<LogForbidden identity={boot.identity} />
+				{/if}
 			{:else if boot.identity}
-				<SignedIn identity={boot.identity} redirect={boot.payload.redirect} />
+				<SignedIn
+					identity={boot.identity}
+					redirect={boot.payload.redirect}
+					mayReadLog={boot.mayReadLog}
+				/>
 			{:else}
 				<SignIn
 					otp={boot.payload.otp}

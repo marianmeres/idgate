@@ -38,6 +38,7 @@ export const ENV_VARIABLES = [
 	...REQUIRED,
 	"PASSWORDS",
 	"LOG_DIR",
+	"LOG_GROUPS",
 	"LANGUAGES",
 	"DEFAULT_LANGUAGE",
 	"THEME",
@@ -87,6 +88,7 @@ const HOUR = 3600;
  * | `SMTP_FROM` | `mail.from` | refused, but for `MAIL_TRANSPORT=none` |
  * | `PASSWORDS` | `passwords`: `true` or `false` | `false` |
  * | `LOG_DIR` | `logDir` | no access log file |
+ * | `LOG_GROUPS` | `logGroups`, between commas; it needs `LOG_DIR` | nobody reads the log on the page |
  * | `LANGUAGES` | `languages`, between commas | `en,sk` |
  * | `DEFAULT_LANGUAGE` | `defaultLanguage` | the first language |
  * | `THEME` | `theme` | `zinc` |
@@ -182,6 +184,7 @@ export function resolveEnvOptions(env: EnvGetter): EnvOptions {
 		...withoutUnset({
 			passwords: yesOrNo("PASSWORDS"),
 			logDir: get("LOG_DIR"),
+			logGroups: list("LOG_GROUPS"),
 			languages: list("LANGUAGES"),
 			defaultLanguage: get("DEFAULT_LANGUAGE"),
 			theme: get("THEME"),
@@ -211,6 +214,11 @@ export function resolveEnvOptions(env: EnvGetter): EnvOptions {
 		throw new ConfigError(
 			`Environment variable MAIL_TRANSPORT is ${NO_MAIL}, which needs PASSWORDS=true: ` +
 				"nobody could sign in",
+		);
+	}
+	if (options.logGroups !== undefined && options.logDir === undefined) {
+		throw new ConfigError(
+			"Environment variable LOG_GROUPS needs LOG_DIR: what these groups may read are its files",
 		);
 	}
 

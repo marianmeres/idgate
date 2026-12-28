@@ -18,6 +18,7 @@ import {
 	agentsFile,
 	BOT,
 	JANA,
+	PETER,
 	parseSetCookie,
 	signInAs,
 	TEST_IP,
@@ -174,9 +175,43 @@ describe("asking over HTTP", () => {
 		);
 		assert.deepEqual(await kit.ask(null), { ...NOBODY, identity: JANA });
 	});
+
+	test("the address of the log is given when there is one, and is not needed", async () => {
+		const logUrl = "https://example.com/id/log";
+		for (const [sent, given] of [
+			[{ logUrl }, { logUrl }],
+			[{}, {}],
+			[{ logUrl: null }, {}],
+			[{ logUrl: 7 }, {}],
+		]) {
+			const body = { contract: 1, ...ADDRESSES, identity: JANA, ...sent };
+			const kit = kitOver(() => Response.json(body));
+			assert.deepEqual(await kit.ask(null), {
+				...NOBODY,
+				identity: JANA,
+				...given,
+			});
+		}
+	});
 });
 
 describe("over HTTP and in the same process", () => {
+	test("whoever may read the log gets its address, and nobody else does", () =>
+		withTestIdgate({ options: { logGroups: ["board"] } }, async (t) => {
+			const kit = createIdentityKit({ url: IDENTITY_URL, ...fetchOver(t) });
+			for (const [person, logUrl] of [
+				[JANA, "https://example.com/id/log"],
+				[PETER, undefined],
+			] as const) {
+				const cookie = (await signInAs(t, person.email)).header();
+				const answer = await kit.ask({ cookie });
+				assert.deepEqual(answer.identity, person);
+				assert.equal(answer.logUrl, logUrl);
+				assert.deepEqual(await t.idgate.kit.ask({ cookie }), answer);
+			}
+			assert.deepEqual(await kit.ask({}), NOBODY);
+		}));
+
 	test("the same credentials get the same answer", () => {
 		const token = newToken();
 		return withTestIdgate({ agents: agentsFile(token) }, async (t) => {

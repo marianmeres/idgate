@@ -126,6 +126,32 @@ for (const publicUrl of ["https://example.com", "https://example.com/id"]) {
 				}
 			}));
 
+		test("the screen with the log is the page at an address of its own", () =>
+			run(
+				async (t) => {
+					const { basePath } = t.idgate.options;
+					// For anybody: the page asks who it is, and says so.
+					await assertPage(await t.fetch("/log"));
+					const page = await t.fetch("/log?a=b");
+					await assertPage(page);
+					assert.equal(page.headers.get("x-robots-tag"), "noindex, nofollow");
+					const etag = (await t.fetch("/")).headers.get("etag") ?? "";
+					const again = await t.fetch("/log", {
+						headers: { "if-none-match": etag },
+					});
+					assert.equal(again.status, 304);
+					const head = await t.fetch("/log", { method: "HEAD" });
+					assert.equal(head.status, 200);
+					assert.equal(await head.text(), "");
+					// With a slash the page's relative addresses would lead elsewhere.
+					const res = await t.fetch("/log/?a=b");
+					assert.equal(res.status, 301);
+					assert.equal(res.headers.get("location"), `${basePath}/log?a=b`);
+					await assertRefused(await t.fetch("/log/more"), 404, "/log/more");
+				},
+				{ options: { logGroups: ["board"] } },
+			));
+
 		test("a file under assets/ is kept for good", () =>
 			run(async (t) => {
 				const res = await t.fetch(ASSET);

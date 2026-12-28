@@ -18,7 +18,7 @@ flowchart TB
     subgraph host["On the host"]
         config["<b>config/</b> · only read<br/>people.csv · agents.csv<br/>passwords.csv<br/>the look and the texts<br/><i>read when needed: an edit<br/>counts on the next request</i>"]:::disk
         env["<b>.env</b><br/>the settings and<br/>SESSION_SECRET<br/><i>read once, at the start</i>"]:::disk
-        log["<b>log/</b> · only written<br/>who asked for a code,<br/>signed in, failed to,<br/>and signed out<br/><i>optional</i>"]:::disk
+        log["<b>log/</b><br/>who asked for a code,<br/>signed in, failed to,<br/>and signed out<br/><i>optional, and so is the<br/>screen that shows it</i>"]:::disk
     end
 
     mail["<b>Mail server</b><br/><i>not needed where people<br/>sign in with a password</i>"]:::outside

@@ -19,6 +19,7 @@ import { createClog } from "@marianmeres/clog";
 import type { EmailTransport } from "@marianmeres/send-email";
 import type { AccessHook } from "./access-log.ts";
 import type { IdentitySource } from "./identity.ts";
+import { normalizeGroup } from "./identity.ts";
 
 /**
  * What idgate logs through: four methods of a `@marianmeres/clog` logger, where `log` is
@@ -92,6 +93,11 @@ export interface IdgateOptions {
 	identities?: IdentitySource;
 	/** Where the access log's files go: not `configDir`, nor inside it. Default: no files. */
 	logDir?: string | null;
+	/**
+	 * The groups whose people may read the access log on a screen of the page. It shows the
+	 * files, so it needs a `logDir`. Default: none, and there is no such screen.
+	 */
+	logGroups?: string[];
 	/** Is handed every record of the access log, and awaited. Default: none. */
 	onAccess?: AccessHook;
 	/** The languages offered. Default `["en", "sk"]`. */
@@ -150,6 +156,8 @@ export interface ResolvedOptions {
 	identities: IdentitySource | null;
 	/** `null` for no files. */
 	logDir: string | null;
+	/** In lower case, each once. Empty for no screen that shows the log. */
+	logGroups: string[];
 	/** As given, or `null` for none. */
 	onAccess: AccessHook | null;
 	languages: string[];
@@ -265,6 +273,8 @@ export function resolveOptions(input: IdgateOptions): ResolvedOptions {
 		);
 	}
 
+	const logDir = resolveLogDir(input.logDir, configDir);
+
 	return {
 		publicUrl: input.publicUrl,
 		sessionSecret: resolveSessionSecret(input.sessionSecret),
@@ -272,7 +282,8 @@ export function resolveOptions(input: IdgateOptions): ResolvedOptions {
 		mail,
 		passwords,
 		identities: resolveIdentities(input.identities, passwords),
-		logDir: resolveLogDir(input.logDir, configDir),
+		logDir,
+		logGroups: resolveLogGroups(input.logGroups, logDir),
 		onAccess: resolveOnAccess(input.onAccess),
 		languages,
 		defaultLanguage,
@@ -430,6 +441,27 @@ function resolveLogDir(input: unknown, configDir: string): string | null {
 		throw fail(name, 'must not be the directory of "configDir" or inside it');
 	}
 	return logDir;
+}
+
+/** A name that no identity could have would be a screen that opens for nobody. */
+function resolveLogGroups(input: unknown, logDir: string | null): string[] {
+	const name = "logGroups";
+	if (input === undefined || input === null) return [];
+	if (!Array.isArray(input)) {
+		throw fail(name, "must be a list of group names");
+	}
+	const groups = new Set<string>();
+	for (const value of input) {
+		const group = normalizeGroup(value);
+		if (group === null) {
+			throw fail(name, `holds what is not the name of a group: ${show(value)}`);
+		}
+		groups.add(group);
+	}
+	if (groups.size > 0 && logDir === null) {
+		throw fail(name, 'needs a "logDir": what these groups may read are its files');
+	}
+	return [...groups];
 }
 
 function resolveMail(input: unknown): MailOptions | null {

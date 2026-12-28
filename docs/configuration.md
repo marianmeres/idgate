@@ -44,6 +44,7 @@ Docker Compose does, and so does Node when it is asked to: `node --env-file=.env
 | `passwords`                        | `PASSWORDS`                | `false`                             | Whether people sign in with [a password](#the-passwords) as well. The variable is `true` or `false`                                                             |
 | `identities`                       |                            | none: the files                     | [An identity source of your own](#an-identity-source-of-your-own), in place of `people.csv`, `agents.csv` and `passwords.csv`                                   |
 | `logDir`                           | `LOG_DIR`                  | none                                | The directory of [the access log](#the-access-log). Not `configDir`, and not inside it                                                                          |
+| `logGroups`                        | `LOG_GROUPS`               | none                                | The groups whose people may [read the access log on the page](#reading-it-on-the-page): a list in code, separated by commas in the variable. It needs `logDir`  |
 | `onAccess`                         |                            | none                                | A function that is handed every record of [the access log](#the-access-log)                                                                                     |
 | `languages`                        | `LANGUAGES`                | `en,sk`                             | [The languages](#texts-and-languages) offered: a list in code, separated by commas in the variable                                                              |
 | `defaultLanguage`                  | `DEFAULT_LANGUAGE`         | the first of `languages`            | For a visitor whose browser asks for none of them                                                                                                               |
@@ -526,6 +527,36 @@ ends, keeps people out. With `logDir`, the program checks at the start that it c
 
 A request with a token leaves no record, and neither does an app that asks who is calling. The log
 holds the addresses of people, so think of it when somebody asks to be forgotten.
+
+### Reading it on the page
+
+With `logGroups`, the people of these groups can read the log in a browser, at `log` under the
+address of the instance:
+
+```sh
+LOG_DIR=/srv/idgate/log
+LOG_GROUPS=board
+```
+
+For `https://example.com/id` that is `https://example.com/id/log`. It is a list that is made for a
+phone, the newest record first. Beside an address stands the name that the person has **today**, when
+there still is one. A field finds an address, an id or an IP address.
+
+**One tap shows what needs a look**: the sign-ins that failed, and the codes that were asked for with
+an address that is nobody's. The page never tells a visitor that an address is not known. So a person
+whose address has a typing mistake in `people.csv` is told to check their mail, and waits. Here you
+see it, and can correct the file before they give up.
+
+- It shows the files, so it needs `logDir`, and without one the server does not start. An instance
+  that has `onAccess` alone has no such screen.
+- Whoever may read it finds a link to it once they are signed in. An app can have one as well: the
+  answer about such a person has the address, as [`logUrl`](./contract.md#the-question-and-the-answer).
+- Nobody else gets the link or a record. An agent does not either, whatever groups it is in.
+- The groups of a person are looked up each time, so a change in `people.csv` counts at once.
+- There is no live view. A reload shows what is new.
+- The files are only read, and a line that is not a record is passed over.
+
+Read [what this opens](./security.md#the-access-log-on-the-page) before you turn it on.
 
 ## An identity source of your own
 

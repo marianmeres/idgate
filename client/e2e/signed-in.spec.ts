@@ -34,8 +34,9 @@ test("it says who is signed in, and after signing out the page says that", async
 	await expectSignedIn(page, JANA);
 	const main = page.getByRole("main");
 	await expect(main.getByRole("button")).toHaveText([en("signed_in.sign_out")]);
-	// There is nowhere to go on to but the main site, and one link to that is enough.
-	await expect(main.getByRole("link")).toHaveCount(0);
+	// There is nowhere to go on to but the log, which Jana may read, and the main site. One link
+	// to that is enough.
+	await expect(main.getByRole("link")).toHaveText([en("access_log.heading")]);
 	const site = en("common.main_site", { host: MAIN_SITE.host });
 	await expect(page.getByRole("link", { name: site })).toHaveCount(1);
 	await expectReadable(page);

@@ -6,5 +6,5 @@
  */
 
 export type { SignInMethod } from "../../../src/access-log.ts";
-export type { BootPayload } from "../../../src/app.ts";
+export type { BootPayload, LogAnswer, SignInAnswer } from "../../../src/app.ts";
 export type { Identity } from "../../../src/kit.ts";

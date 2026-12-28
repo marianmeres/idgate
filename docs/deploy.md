@@ -235,7 +235,9 @@ While idgate is away, every app that asks it answers `503`: see
 ## What to back up
 
 `config/` and `.env`. The one thing in them that cannot be made again are the ids of the people: the apps
-have stored them. `log/` is there for you, and idgate never reads it back.
+have stored them. `log/` is there for you. idgate reads it only to
+[show it on the page](./configuration.md#reading-it-on-the-page), when you turn that on, and needs nothing
+that is in it.
 
 With a new `SESSION_SECRET` everybody signs in once more, and nothing else is lost.
 

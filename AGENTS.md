@@ -64,6 +64,9 @@ src/options.ts, src/env.ts
                  every option with its check and its default; the variables that set them
 src/cli/         commands a person runs. `idgate.ts` is the package's `bin`, and runs the others:
                  `npx @marianmeres/idgate <command>`
+src/access-log.ts, src/access-log-reader.ts
+                 the access log: its files, written a line at a time; and read back a page at a
+                 time, for the people of `logGroups`
 src/passwords-edit.ts
                  writes `passwords.csv`, for `set-password`. No module of the server imports it
 src/i18n/        the texts of the page and of the mail, in two catalogs with the same keys
@@ -143,7 +146,8 @@ tmp/             scratch, gitignored
    HTML, such as a field's `label` and the error of `EmailVerifyForm`: a text goes there as a
    snippet, or escaped. What the browser keeps is under `idgate:*`. The page sends a person
    only to the `redirect` of `api/boot`, which the server has checked, and by itself not
-   twice within 10 seconds (`client/src/lib/return.ts`).
+   twice within 10 seconds (`client/src/lib/return.ts`). From `./log`, its second address, it
+   sends nobody.
 10. **The contract** — `src/kit.ts`, `GET api/whoami` and `docs/contract.md` say the same, and
     apps of other versions rely on it. A change that an older kit cannot read needs a new
     `CONTRACT_VERSION`. Asked over HTTP or in the same process, the answer is the same.
@@ -170,6 +174,11 @@ tmp/             scratch, gitignored
     builds and then publishes with `--ignore-scripts`, skipping `prepublishOnly`. That
     script has no gate of its own, so only a release calls it. A bare `pnpm publish` still
     runs `ci` then `build` via `prepublishOnly`.
+13. **The access log on the page** — off without `logGroups`: no route, no screen, no field. Only
+    the session of a person opens it, never a token, and there is no CORS on `GET api/log`: the
+    apps get a link (`logUrl`), and never the records. `logUrl` is in an answer only when the
+    person in it may read the log. The address of a failed sign-in is what a stranger typed. The
+    files may be long, and a line may be anything, so the reader has a limit for both.
 
 ## Before Making Changes
 

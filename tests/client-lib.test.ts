@@ -1,9 +1,22 @@
 // The parts of the page's code that need no browser.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import type { LogRecord } from "../client/src/lib/access-log.ts";
+import {
+	detailKey,
+	eventKey,
+	formatTime,
+	isLogAddress,
+	LOOK_KINDS,
+	needsLook,
+} from "../client/src/lib/access-log.ts";
+import { escapeHtml } from "../client/src/lib/html.ts";
 import { ownLanguageName, pickLanguage } from "../client/src/lib/languages.ts";
 import { mainSite } from "../client/src/lib/main-site.ts";
 import { mayReturnNow, noteReturn } from "../client/src/lib/return.ts";
+import { ACCESS_EVENTS } from "../src/access-log.ts";
+import { parseLogQuery } from "../src/access-log-reader.ts";
+import { en } from "../src/i18n/en.ts";
 
 describe("pickLanguage", () => {
 	test("takes the first language wanted that is offered", () => {
@@ -148,4 +161,92 @@ describe("mayReturnNow", () => {
 			});
 		}
 	});
+});
+
+describe("a record of the access log", () => {
+	const recordOf = (more: Partial<LogRecord>): LogRecord => ({
+		time: "2026-12-18T12:00:00.000Z",
+		event: "login_failed",
+		email: "jana@example.com",
+		ip: "198.51.100.10",
+		...more,
+	});
+
+	test("needs a look when it failed, or the address is nobody's", () => {
+		assert.equal(needsLook(recordOf({ event: "login_failed" })), true);
+		assert.equal(needsLook(recordOf({ event: "otp_requested", known: false })), true);
+		assert.equal(needsLook(recordOf({ event: "otp_requested", known: true })), false);
+		assert.equal(needsLook(recordOf({ event: "otp_requested" })), false);
+		assert.equal(needsLook(recordOf({ event: "login_ok" })), false);
+		assert.equal(needsLook(recordOf({ event: "logout" })), false);
+	});
+
+	test("the server knows the kinds that are asked for", () => {
+		const query = parseLogQuery(new URLSearchParams({ kind: LOOK_KINDS }));
+		assert.deepEqual([...(query?.kinds ?? [])], ["otp_unknown", "login_failed"]);
+	});
+
+	test("has a text for each event, method and reason that the server writes", () => {
+		const keys = ACCESS_EVENTS.map((event) => eventKey(recordOf({ event })));
+		keys.push(eventKey(recordOf({ event: "otp_requested", known: false })));
+		assert.equal(new Set(keys).size, ACCESS_EVENTS.length + 1);
+		// The reasons that `docs/configuration.md` names.
+		const reasons = {
+			code: ["mismatch", "no_code", "expired", "exhausted", "unknown"],
+			password: ["mismatch", "no_password", "unknown"],
+		};
+		for (const method of ["code", "password"] as const) {
+			keys.push(detailKey(recordOf({ event: "login_ok", method })) ?? "");
+			for (const reason of reasons[method]) {
+				keys.push(detailKey(recordOf({ method, reason })) ?? "");
+			}
+		}
+		for (const key of keys) assert.ok(en[key], key);
+	});
+
+	test("tells a wrong code from a wrong password, and takes no method for a code", () => {
+		const reason = "mismatch";
+		const keyOf = (method?: "code" | "password") =>
+			detailKey(recordOf({ reason, ...(method && { method }) }));
+		assert.equal(keyOf("code"), "access_log.reason_wrong_code");
+		assert.equal(keyOf(), "access_log.reason_wrong_code");
+		assert.equal(keyOf("password"), "access_log.reason_wrong_password");
+	});
+
+	test("says no more when there is no more to say", () => {
+		assert.equal(detailKey(recordOf({ event: "logout" })), null);
+		assert.equal(detailKey(recordOf({ event: "otp_requested", known: true })), null);
+		assert.equal(detailKey(recordOf({})), null);
+	});
+
+	test("has its time in words, also for a language that nobody knows", () => {
+		const time = "2026-12-18T12:00:00.000Z";
+		assert.match(formatTime(time, "en"), /^Dec 1[789], 2026, \d+:\d\d:00\s[AP]M$/);
+		assert.match(formatTime(time, "sk"), /^1[789]\. 12\. 2026, \d+:\d\d:00$/);
+		assert.match(formatTime(time, "not a language"), /2026/);
+	});
+});
+
+test("the log's address is told from the mount path, whatever that is called", () => {
+	for (const path of ["/log", "/id/log", "/docs/id/log", "/log/log"]) {
+		assert.equal(isLogAddress(path), true, path);
+	}
+	for (const path of [
+		"/",
+		"/id/",
+		"/log/",
+		"/id/index.html",
+		"/blog/",
+		"/id/catalog",
+	]) {
+		assert.equal(isLogAddress(path), false, path);
+	}
+});
+
+test("escapeHtml leaves nothing that is markup", () => {
+	assert.equal(
+		escapeHtml(`<b class="a">it's</b> & more`),
+		"&#60;b class=&#34;a&#34;&#62;it&#39;s&#60;/b&#62; &#38; more",
+	);
+	assert.equal(escapeHtml("Všetko"), "Všetko");
 });

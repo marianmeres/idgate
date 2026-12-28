@@ -18,7 +18,7 @@ import {
 	identityOf,
 	requireIdentity,
 } from "../src/demino.ts";
-import type { Identity, IdentityKit } from "../src/kit.ts";
+import type { Identity, IdentityAnswer, IdentityKit } from "../src/kit.ts";
 import { loginAddress } from "../src/kit.ts";
 
 export interface ExampleAppOptions {
@@ -33,8 +33,9 @@ export function createExampleApp({ mountPath, kit }: ExampleAppOptions): Demino 
 	const app = demino(mountPath, [noStore, identify(kit)], { logger: console });
 
 	app.get("/", (req, _info, ctx) => {
-		const { identity, loginUrl, logoutUrl } = identityAnswerOf(ctx);
-		if (identity !== null) return homePage(mountPath, identity, logoutUrl);
+		const answer = identityAnswerOf(ctx);
+		const { identity, loginUrl } = answer;
+		if (identity !== null) return homePage(mountPath, identity, answer);
 		// Whoever shows a token is a script, which can do nothing with a page to sign in on.
 		if (req.headers.has("authorization")) {
 			return Response.json({ error: "unauthorized", loginUrl }, { status: 401 });
@@ -61,8 +62,11 @@ const noStore: DeminoHandler = (_req, _info, ctx) => {
 	ctx.headers.set("cache-control", "no-store");
 };
 
-function homePage(mountPath: string, identity: Identity, logoutUrl: string): Response {
-	const { name, groups } = identity;
+function homePage(
+	mountPath: string,
+	{ name, groups }: Identity,
+	{ logoutUrl, logUrl }: IdentityAnswer,
+): Response {
 	const page = html`<!doctype html>
 <html lang="en">
 <head>
@@ -80,6 +84,7 @@ function homePage(mountPath: string, identity: Identity, logoutUrl: string): Res
 			? html`<p>Your groups:</p><ul>${groups.map((group) => html`<li>${group}</li>`)}</ul>`
 			: html`<p>You are in no group.</p>`
 	}
+	${logUrl ? html`<p><a href="${logUrl}">Sign-ins</a></p>` : ""}
 	<button type="button" data-logout-url="${logoutUrl}">Sign out</button>
 </body>
 </html>

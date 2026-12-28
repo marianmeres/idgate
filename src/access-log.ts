@@ -17,7 +17,7 @@
  * its own.
  *
  * Files older than the retention period are removed, and no other file of the directory is
- * ever touched.
+ * ever touched. `access-log-reader.ts` reads the files back.
  *
  * @module
  */
@@ -132,6 +132,22 @@ const FILE_NAME = /^access-(\d{4}-(?:0[1-9]|1[0-2]))\.jsonl$/;
 /** The name of the file for the month of `ms`, in UTC: `access-YYYY-MM.jsonl`. */
 export function accessLogFileName(ms: number): string {
 	return `access-${new Date(ms).toISOString().slice(0, 7)}.jsonl`;
+}
+
+/**
+ * The files of the log in `logDir`, the newest month first, each with its month as `YYYY-MM`.
+ * None when there is no such directory.
+ */
+export async function accessLogFiles(
+	logDir: string,
+): Promise<{ month: string; file: string }[]> {
+	const files: { month: string; file: string }[] = [];
+	for (const name of await regularFiles(logDir)) {
+		const month = FILE_NAME.exec(name)?.[1];
+		if (month !== undefined) files.push({ month, file: join(logDir, name) });
+	}
+	// As text, a month sorts as it does in time.
+	return files.sort((a, b) => (a.month < b.month ? 1 : -1));
 }
 
 /** The line for `record`, with its line break. */

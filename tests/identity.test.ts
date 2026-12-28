@@ -7,6 +7,7 @@ import {
 	isIdentityId,
 	MAX_EMAIL_LENGTH,
 	normalizeEmail,
+	normalizeGroup,
 	normalizeGroups,
 } from "../src/identity.ts";
 
@@ -118,6 +119,20 @@ describe("isIdentityId", () => {
 			["a"],
 		]) {
 			assert.equal(isIdentityId(value), false, JSON.stringify(value));
+		}
+	});
+});
+
+describe("normalizeGroup", () => {
+	test("is one name, in lower case, as normalizeGroups gives it", () => {
+		for (const name of ["board", " Board ", "it-ops", "a_1", "7"]) {
+			assert.deepEqual([normalizeGroup(name)], normalizeGroups(name));
+		}
+	});
+
+	test("refuses several, and what is no name", () => {
+		for (const value of ["", " ", "a b", "a,b", "výbor", "a.b", undefined, null, 7]) {
+			assert.equal(normalizeGroup(value), null, JSON.stringify(value));
 		}
 	});
 });

@@ -21,6 +21,7 @@ const site = await startExampleSite({
 	port: 21492,
 	configDir: join(import.meta.dirname, "config"),
 	logDir: join(import.meta.dirname, "../tmp/example-log"),
+	logGroups: ["board"],
 	mail: { transport: createLogTransport(logger), from: "idgate@example.com" },
 	passwords: true,
 	logger,
@@ -32,6 +33,7 @@ The example site runs. Sign in as jana@example.com: the code is printed here.
 Or with the password ${EXAMPLE_PASSWORD}
 
   ${origin}/id/      idgate
+  ${origin}/id/log   who signed in, for the people of the board: Jana is one
   ${origin}/app/     an app that asks it over HTTP
   ${origin}/inside/  the same app, which asks it in the same process
 

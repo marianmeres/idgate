@@ -81,6 +81,7 @@ describe("the required variables", () => {
 describe("the optional variables", () => {
 	const ALL = {
 		LOG_DIR: "/srv/idgate/log",
+		LOG_GROUPS: " board, ,it-ops ",
 		LANGUAGES: " sk, en ,,de ",
 		DEFAULT_LANGUAGE: "en",
 		THEME: "blue",
@@ -114,6 +115,7 @@ describe("the optional variables", () => {
 			configDir: "/srv/idgate/config",
 			passwords: true,
 			logDir: "/srv/idgate/log",
+			logGroups: ["board", "it-ops"],
 			languages: ["sk", "en", "de"],
 			defaultLanguage: "en",
 			theme: "blue",
@@ -152,12 +154,14 @@ describe("the optional variables", () => {
 		const blank = Object.fromEntries(Object.keys(ALL).map((key) => [key, "  "]));
 		assert.deepEqual(read(blank), read());
 		// a list of nothing but commas has nothing in it either
-		assert.deepEqual(read({ LANGUAGES: " , ", ALLOWED_ORIGINS: "," }), read());
+		const commas = { LANGUAGES: " , ", ALLOWED_ORIGINS: ",", LOG_GROUPS: " ,, " };
+		assert.deepEqual(read(commas), read());
 	});
 
 	test("without them the documented defaults hold", () => {
 		const o = resolve(read());
 		assert.equal(o.logDir, null);
+		assert.deepEqual(o.logGroups, []);
 		assert.deepEqual(o.languages, ["en", "sk"]);
 		assert.equal(o.defaultLanguage, "en");
 		assert.equal(o.theme, "zinc");
@@ -202,6 +206,13 @@ describe("the optional variables", () => {
 			refuses({ PASSWORDS: bad }, "PASSWORDS");
 		}
 	});
+});
+
+test("groups that read the log need a log to read, and both are named", () => {
+	for (const LOG_DIR of [undefined, "", "  "]) {
+		refuses({ LOG_GROUPS: "board", LOG_DIR }, "LOG_GROUPS");
+		refuses({ LOG_GROUPS: "board", LOG_DIR }, "LOG_DIR");
+	}
 });
 
 describe("without mail", () => {

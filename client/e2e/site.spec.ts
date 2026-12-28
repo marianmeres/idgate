@@ -77,6 +77,13 @@ for (const { path, otherPath } of [
 
 			await page.goto(other());
 			await expectGreeted(page, other(), EVA);
+
+			// Eva may read the log. Whoever may not gets no link to it.
+			await page.getByRole("link", { name: "Sign-ins" }).click();
+			await expect(page).toHaveURL(`${idgate()}log`);
+			await expect(
+				page.getByRole("heading", { name: en("access_log.heading") }),
+			).toBeVisible();
 		});
 
 		test("signs out of the whole site", async ({ page }) => {
@@ -135,7 +142,8 @@ test("an address of another site is not gone to, nor offered", async ({ page }) 
 	// The same for one who comes signed in.
 	await page.reload();
 	await expectSignedIn(page, EVA);
-	await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
+	await expect(goOn(page)).toHaveCount(0);
+	await expect(page.locator('a[href*="evil"]')).toHaveCount(0);
 	await expectReadable(page);
 	await expectNoSideScroll(page);
 

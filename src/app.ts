@@ -11,18 +11,19 @@
  * | `POST /api/password/verify` | Signs in with a password, where `passwords` is on |
  * | `POST /api/logout`, and `OPTIONS` | Signs out in this browser, also from the site's other origins |
  * | `GET /api/whoami`, and `OPTIONS` | Tells an app whom a request belongs to |
+ * | `GET /api/log` | A page of the access log, for the people of `logGroups` |
  * | `GET /theme.css` | The look of the page |
  * | `GET /`, and the files it loads | The page: see `client-assets.ts` |
  *
  * `api/whoami` is for the apps of the site, and takes an agent's token as well as a person's
- * cookie. {@link Idgate.kit} gives the same answer without HTTP. The routes above it are the
- * page's own, and they look at the cookie only: an `Authorization` header means nothing to
- * them.
+ * cookie. {@link Idgate.kit} gives the same answer without HTTP. The other routes under `api/`
+ * are the page's own, and they look at the cookie only: an `Authorization` header means nothing
+ * to them.
  *
  * Every answer, the page's too, tells search engines to leave it out: a sign-in page is no
- * search result. Every JSON answer is `no-store`, and every error is `{ "error": "<text>" }`. An error that
- * was not raised on purpose, such as a file that cannot be written, gives the text of its
- * status and nothing more. What went wrong is in the log.
+ * search result. Every JSON answer is `no-store`, and every error is `{ "error": "<text>" }`.
+ * An error that was not raised on purpose, such as a file that cannot be written, gives the
+ * text of its status and nothing more. What went wrong is in the log.
  *
  * @module
  */
@@ -40,9 +41,10 @@ import type {
 import { cors, demino, parseCookies, serializeCookie } from "@marianmeres/demino";
 import { createHttpError, getErrorMessage, HTTP_ERROR } from "@marianmeres/http-utils";
 import type { SendOptions } from "@marianmeres/send-email";
-import type { AccessEntry, SignInMethod } from "./access-log.ts";
+import type { AccessEntry, AccessRecord, SignInMethod } from "./access-log.ts";
 import { createAccessLog } from "./access-log.ts";
-import { PUBLIC_DIR, registerClientRoutes } from "./client-assets.ts";
+import { formatPlace, parseLogQuery, readLogPage } from "./access-log-reader.ts";
+import { LOG_PAGE_PATH, PUBLIC_DIR, registerClientRoutes } from "./client-assets.ts";
 import { createFileIdentities } from "./file-identities.ts";
 import type { Limiters } from "./guards.ts";
 import {
@@ -126,8 +128,29 @@ export interface BootPayload {
 	logo: { light: string; dark: string | null } | null;
 	/** The person the session belongs to, or `null`. Never an agent. */
 	identity: Identity | null;
+	/** The page's address with the access log, only when `identity` may read it. */
+	logUrl?: string;
 	/** Where to go once signed in: the `return` parameter, when it is an address to go to. */
 	redirect: string | null;
+}
+
+/** What a way to sign in answers to whoever got in. */
+export interface SignInAnswer {
+	ok: true;
+	identity: Identity;
+	/** As in {@link BootPayload}: the page asked for that one before there was a session. */
+	logUrl?: string;
+}
+
+/** What `GET /api/log` answers. */
+export interface LogAnswer {
+	/** The newest first, as they were written, but for the name. */
+	records: (AccessRecord & {
+		/** The name that the person has now, when the record is of one there still is. */
+		name?: string;
+	})[];
+	/** What to send as `before` for older ones, or `null` when there are none. */
+	next: string | null;
 }
 
 /** The one kind of identity that signs in and has a session. */
@@ -212,6 +235,39 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		);
 	}
 
+	function personById(id: string): Promise<Person | null> {
+		return askIdentities(
+			() => identities.byId(id),
+			(found): found is Person => isPerson(found) && found.id === id,
+		);
+	}
+
+	/**
+	 * What the people of `records` are called now. A record with an id is its person's,
+	 * whoever has the address by now. Only one without an id is looked up by its address.
+	 */
+	async function namesOf(
+		records: AccessRecord[],
+	): Promise<(record: AccessRecord) => string | undefined> {
+		const lookups = new Map<string, Promise<Person | null>>();
+		const keyOf = ({ id, email }: AccessRecord) =>
+			id === undefined ? `email:${normalizeEmail(email)}` : `id:${id}`;
+		for (const record of records) {
+			const key = keyOf(record);
+			if (lookups.has(key)) continue;
+			const email = normalizeEmail(record.email);
+			if (record.id !== undefined) lookups.set(key, personById(record.id));
+			else if (email !== null) lookups.set(key, personByEmail(email));
+		}
+		const names = new Map<string, string | undefined>();
+		await Promise.all(
+			[...lookups].map(async ([key, lookup]) => {
+				names.set(key, (await lookup)?.name);
+			}),
+		);
+		return (record) => names.get(keyOf(record));
+	}
+
 	/**
 	 * What the password of the person with this address is known by, or `null` for none. A
 	 * hash that cannot be checked is none too, and is said without the hash.
@@ -248,10 +304,7 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		const nowMs = o.now();
 		const session = verifySessionToken(o, token, nowMs);
 		if (session === null) return { identity: null, setCookies: [] };
-		const identity = await askIdentities(
-			() => identities.byId(session.id),
-			(found): found is Person => isPerson(found) && found.id === session.id,
-		);
+		const identity = await personById(session.id);
 		const isDue = identity !== null && renew && shouldRenew(session, nowMs);
 		return { identity, setCookies: isDue ? [sessionCookie(identity, nowMs)] : [] };
 	}
@@ -284,15 +337,40 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		return { identity, setCookies: [] };
 	}
 
-	/** The two addresses of every answer. They are for browsers, so they are public ones. */
-	const addresses = { loginUrl: o.pageUrl, logoutUrl: `${o.pageUrl}api/logout` };
+	/** An agent is no reader in any group: the log is for people, on the page. */
+	function mayReadLog(identity: Identity | null): boolean {
+		return (
+			identity?.kind === "person" &&
+			identity.groups.some((group) => o.logGroups.includes(group))
+		);
+	}
+
+	/** The part of an answer that only a reader of the log gets. */
+	function logAddress(identity: Identity | null): { logUrl?: string } {
+		return mayReadLog(identity)
+			? { logUrl: `${o.origin}${o.basePath}${LOG_PAGE_PATH}` }
+			: {};
+	}
+
+	/** The addresses of an answer. They are for browsers, so they are public ones. */
+	function addressesFor(identity: Identity | null) {
+		return {
+			loginUrl: o.pageUrl,
+			logoutUrl: `${o.pageUrl}api/logout`,
+			...logAddress(identity),
+		};
+	}
 
 	const kit: IdentityKit = {
 		async ask(from) {
 			try {
 				const { identity, setCookies } = await whoIs(credentialsOf(from));
 				// A copy, as an answer over HTTP is one: `groups` may be the source's own array.
-				return { identity: structuredClone(identity), ...addresses, setCookies };
+				return {
+					identity: structuredClone(identity),
+					...addressesFor(identity),
+					setCookies,
+				};
 			} catch (err) {
 				// The 503 is `askIdentities` speaking. What the source threw is its cause.
 				const cause =
@@ -306,11 +384,13 @@ export function createIdgate(options: IdgateOptions): Idgate {
 
 	/**
 	 * Starts a session for a person, however they proved who they are. The caller has recorded
-	 * the sign-in by now. Only a person has a session, so anything else is an error here.
+	 * the sign-in by now, and answers with what this gives. Only a person has a session, so
+	 * anything else is an error here.
 	 */
-	function startSession(ctx: DeminoContext, identity: Identity): void {
+	function startSession(ctx: DeminoContext, identity: Identity): SignInAnswer {
 		if (!isPerson(identity)) throw new Error("Only a person can have a session");
 		ctx.headers.append("set-cookie", sessionCookie(identity, o.now()));
+		return { ok: true, identity, ...logAddress(identity) };
 	}
 
 	/**
@@ -362,6 +442,7 @@ export function createIdgate(options: IdgateOptions): Idgate {
 			mainSiteUrl: o.mainSiteUrl,
 			logo,
 			identity: session.identity,
+			...logAddress(session.identity),
 			redirect: resolveReturn(o, ctx.url.searchParams.get("return")),
 		};
 	});
@@ -400,8 +481,30 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		ctx.headers.set("cache-control", "private, no-store");
 		const { identity, setCookies } = await whoIs(credentialsOf(req));
 		for (const cookie of setCookies) ctx.headers.append("set-cookie", cookie);
-		return { contract: CONTRACT_VERSION, identity, ...addresses };
+		return { contract: CONTRACT_VERSION, identity, ...addressesFor(identity) };
 	});
+
+	// Only for the page: other origins get no CORS headers, and a token is not looked at.
+	// Reading is not recorded, as asking who is calling is not.
+	const { logDir } = o;
+	if (o.logGroups.length > 0 && logDir !== null) {
+		app.get("/api/log", async (req, _info, ctx): Promise<LogAnswer> => {
+			const { identity } = await sessionIdentity(req.headers.get("cookie"), false);
+			if (identity === null) throw createHttpError(401, "unauthorized");
+			if (!mayReadLog(identity)) throw createHttpError(403, "forbidden");
+			const query = parseLogQuery(ctx.url.searchParams);
+			if (query === null) throw createHttpError(400, "invalid_query");
+			const { records, next } = await readLogPage(logDir, query);
+			const nameOf = await namesOf(records);
+			return {
+				records: records.map((record) => {
+					const name = nameOf(record);
+					return name === undefined ? record : { ...record, name };
+				}),
+				next: next === null ? null : formatPlace(next),
+			};
+		});
+	}
 
 	registerThemeRoute(app, o, bundledTheme);
 	// Last, because the first route that matches a path answers it.
@@ -427,7 +530,7 @@ interface SignInParts {
 	limiters: Limiters;
 	personByEmail(email: string): Promise<Person | null>;
 	record(entry: AccessEntry): Promise<void>;
-	startSession(ctx: DeminoContext, identity: Identity): void;
+	startSession(ctx: DeminoContext, identity: Identity): SignInAnswer;
 }
 
 /** What signing in with a password needs besides. */
@@ -511,9 +614,8 @@ function registerCodeRoutes(app: Demino, parts: SignInParts): void {
 				if (person !== null) {
 					// Recorded first: there is no session without a record of it.
 					await record({ event: "login_ok", email, id: person.id, ip, method });
-					startSession(ctx, person);
 					removeCookie(ctx, codeCookie, codeCookieOptions(o));
-					return { ok: true, identity: person };
+					return startSession(ctx, person);
 				}
 				// Taken out of the source since the code was sent.
 				reason = "unknown";
@@ -575,8 +677,7 @@ function registerPasswordRoutes(app: Demino, parts: PasswordParts): void {
 			if (person !== null && hash !== null && isRight) {
 				// Recorded first: there is no session without a record of it.
 				await record({ event: "login_ok", email, id: person.id, ip, method });
-				startSession(ctx, person);
-				return { ok: true, identity: person };
+				return startSession(ctx, person);
 			}
 
 			let reason = "mismatch";
