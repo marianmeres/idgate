@@ -158,7 +158,16 @@ export function createTestTransport(): TestTransport {
 	return transport;
 }
 
-/** Keeps every line, so that a test can read it and nothing is printed. */
+/**
+ * What demino's `rateLimit` logs, by chance: on one request in a thousand it drops the clients
+ * it no longer needs, and says how many. The whole line, so that one with more in it is kept.
+ */
+const LIMIT_CLEANUP = /^\[rateLimit\] Cleaned up: \d+$/;
+
+/**
+ * Keeps every line, so that a test can read it and nothing is printed. Only the debug line of
+ * {@link LIMIT_CLEANUP} is left out: with it, what an instance logs would differ between runs.
+ */
 export interface TestLogger extends IdgateLogger {
 	lines: { level: string; text: string }[];
 }
@@ -171,7 +180,9 @@ export function createTestLogger(): TestLogger {
 			const texts = args.map((arg) =>
 				typeof arg === "string" ? arg : JSON.stringify(arg),
 			);
-			lines.push({ level, text: texts.join(" ") });
+			const text = texts.join(" ");
+			if (level === "debug" && LIMIT_CLEANUP.test(text)) return;
+			lines.push({ level, text });
 		};
 	return {
 		lines,

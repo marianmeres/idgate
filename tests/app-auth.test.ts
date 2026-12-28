@@ -767,6 +767,23 @@ describe("the limits", () => {
 				);
 			},
 		));
+
+	// By chance they log a line of their own, which no test may depend on.
+	test("the test logger keeps every line but the one of their cleanup", async (ctx) => {
+		const random = ctx.mock.method(Math, "random", () => 0);
+		await withTestIdgate({}, async (t) => {
+			await t.post("/api/otp/request", { email: JANA.email });
+			assert.ok(random.mock.callCount() > 0, "no limit left its cleanup to chance");
+			await waitFor(() => t.logger.lines.length > 0, "the line about the mail");
+			t.logger.debug("[rateLimit] Cleaned up: 1 of", JANA.email);
+			t.logger.warn("[rateLimit] Cleaned up: 1");
+			assert.deepEqual(t.logger.lines, [
+				{ level: "debug", text: "Mail sent through test (test-1)" },
+				{ level: "debug", text: `[rateLimit] Cleaned up: 1 of ${JANA.email}` },
+				{ level: "warn", text: "[rateLimit] Cleaned up: 1" },
+			]);
+		});
+	});
 });
 
 describe("the access log", () => {
