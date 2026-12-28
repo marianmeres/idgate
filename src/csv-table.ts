@@ -19,9 +19,15 @@ export interface CsvRow {
 	number: number;
 	/** As they are in the file. {@link cellOf} reads one. */
 	cells: string[];
+	/** The line of the file that it starts on, counted from 0. */
+	line: number;
+	/** How many lines it takes: more than one when a value in quotes has line breaks. */
+	lines: number;
 }
 
 export interface CsvTable {
+	/** What stands between two values. */
+	delimiter: string;
 	/** The cells of the first row that is not blank, trimmed and in lower case. */
 	columns: string[];
 	/** The rows under it that are not blank. */
@@ -70,17 +76,30 @@ export async function readCsvTable(file: string): Promise<CsvTable | null> {
 		if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return null;
 		throw err;
 	}
+	return parseCsvTable(decodeCsv(bytes).text);
+}
+
+/** The table that `text` is, read as {@link readCsvTable} reads a file. */
+export function parseCsvTable(text: string): CsvTable {
 	// With a line break after the last line, a quote that is left open there holds one, as a
 	// quote that is left open anywhere else does.
-	const text = decode(bytes).replace(/[^\r\n]$/, "$&\n");
-	const delimiter = detectDelimiter(text);
-	const parsed = parseCsv(text, { delimiter });
-	const stop = firstBrokenRow(text, parsed, delimiter);
-	const [names, ...rows] = (stop === -1 ? parsed : parsed.slice(0, stop))
-		.map((cells, index): CsvRow => ({ number: index + 1, cells }))
-		.filter(({ cells }) => cells.some((cell) => cell.trim() !== ""));
+	const whole = text.replace(/[^\r\n]$/, "$&\n");
+	const delimiter = detectDelimiter(whole);
+	let line = 0;
+	const all = parseCsv(whole, { delimiter }).map((cells, index): CsvRow => {
+		// Every row ends one line, and every line break inside a cell of it ends one more.
+		const breaks = cells.map((cell) => cell.match(LINE_BREAK)?.length ?? 0);
+		const lines = 1 + breaks.reduce((sum, each) => sum + each, 0);
+		const row = { number: index + 1, cells, line, lines };
+		line += lines;
+		return row;
+	});
+	const broken = firstBrokenRow(whole, all, delimiter);
+	const [names, ...rows] = (
+		broken === null ? all : all.slice(0, broken.number - 1)
+	).filter(({ cells }) => cells.some((cell) => cell.trim() !== ""));
 	const columns = (names?.cells ?? []).map((cell) => cell.trim().toLowerCase());
-	return { columns, rows, stoppedAt: stop === -1 ? null : stop + 1 };
+	return { delimiter, columns, rows, stoppedAt: broken?.number ?? null };
 }
 
 /**
@@ -138,16 +157,23 @@ export function reportOnce(
 	log(logger).warn(warning);
 }
 
-/** UTF-8, unless a byte-order mark says UTF-16. The mark itself is dropped. */
-function decode(bytes: Uint8Array): string {
-	let encoding = "utf-8";
+/** How the text of a file is written down. */
+export type CsvEncoding = "utf-8" | "utf-16le" | "utf-16be";
+
+/**
+ * The text of a file: UTF-8, unless a byte-order mark says UTF-16. The mark stays in the text,
+ * where the parser skips it. Bytes that are no text become the replacement character.
+ */
+export function decodeCsv(bytes: Uint8Array): { text: string; encoding: CsvEncoding } {
+	let encoding: CsvEncoding = "utf-8";
 	if (bytes[0] === 0xff && bytes[1] === 0xfe) encoding = "utf-16le";
 	if (bytes[0] === 0xfe && bytes[1] === 0xff) encoding = "utf-16be";
-	return new TextDecoder(encoding).decode(bytes);
+	const decoder = new TextDecoder(encoding, { ignoreBOM: true });
+	return { text: decoder.decode(bytes), encoding };
 }
 
 /**
- * The index of the first row whose quotes cannot be relied on, or `-1`.
+ * The first row whose quotes cannot be relied on, or `null`.
  *
  * The parser is a lenient one. It takes a quote that is never closed for the start of a
  * value that goes over line breaks, and reads on: the rows below end up inside one cell,
@@ -156,20 +182,18 @@ function decode(bytes: Uint8Array): string {
  * was made of. A value that a spreadsheet wrote over several lines passes. A quote inside a
  * value of one line stays what it always was, a character of that value.
  */
-function firstBrokenRow(text: string, rows: string[][], delimiter: string): number {
+function firstBrokenRow(
+	text: string,
+	rows: readonly CsvRow[],
+	delimiter: string,
+): CsvRow | null {
 	const lines = text.split(LINE_BREAK);
-	// Every row ends one line, and every line break inside a cell of it ends one more.
-	let line = 0;
-	for (const [index, cells] of rows.entries()) {
-		const breaks = cells.map((cell) => cell.match(LINE_BREAK)?.length ?? 0);
-		const count = 1 + breaks.reduce((sum, each) => sum + each, 0);
-		if (count > 1) {
-			const record = lines.slice(line, line + count).join("\n");
-			if (!isStrictCsv(record, delimiter)) return index;
-		}
-		line += count;
+	for (const row of rows) {
+		if (row.lines === 1) continue;
+		const record = lines.slice(row.line, row.line + row.lines).join("\n");
+		if (!isStrictCsv(record, delimiter)) return row;
 	}
-	return -1;
+	return null;
 }
 
 /** Whether every quote of `text` opens or closes a value, or stands doubled inside one. */

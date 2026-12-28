@@ -62,10 +62,10 @@ are on, either one alone lets a person in.
 - A password is never logged: not by the program, not in the access log, and not in a warning about
   a row of the file.
 
-A password that the command makes has 79 random bits, and is found neither by trying it on the page
+A password that a command makes has 79 random bits, and is found neither by trying it on the page
 nor from its hash. One that a person chose is as good as the choice. Five tries an hour are 120 a
 day, which is enough for a password that many people have. And whoever gets `passwords.csv` can try
-words against it far faster. So hand out the ones that the command makes, where you can.
+words against it far faster. So hand out the ones that a command makes, where you can.
 
 Somebody who knows a person's address can use up that person's five tries, hour after hour, and so
 keep them from signing in with a password. With mail, the person still gets in with a code. That is
@@ -234,10 +234,11 @@ id: the apps know them by it.
 
 ### A password
 
-Put the hash of a new password into the person's row of `passwords.csv`, or take the row out. The old
-one is refused from the next sign-in on. **A new hash ends no session**: whoever knew the old one may
-have signed in, and that session is one [as above](#a-session-cookie). The access log has every
-sign-in with its client address, and its `method` says which were by password.
+Give the person a new one with [`set-password`](./configuration.md#the-passwords), or take their row
+out of `passwords.csv`. The old one is refused from the next sign-in on. **A new hash ends no
+session**: whoever knew the old one may have signed in, and that session is one
+[as above](#a-session-cookie). The access log has every sign-in with its client address, and its
+`method` says which were by password.
 
 When the file got out, do that for everybody in it.
 

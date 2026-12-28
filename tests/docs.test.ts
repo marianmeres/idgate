@@ -494,6 +494,32 @@ describe("the example in the README", () => {
 	});
 });
 
+// --- the commands -----------------------------------------------------------------------
+
+describe("the command of the package", () => {
+	/** What a text runs with npx, up to the name of the command. */
+	const runsOf = (text: string): string[] =>
+		[...text.matchAll(/\bnpx (\S*idgate)\b(?: ([a-z][a-z-]*))?/g)].map(
+			([, name = "", command = ""]) => `${name} ${command}`.trim(),
+		);
+
+	test("goes by the whole name, since the bare one on npm is not ours", () => {
+		const names = ["set-password", "new-password", "new-token"];
+		const known = ["", ...names.map((name) => ` ${name}`)].map(
+			(command) => `@marianmeres/idgate${command}`,
+		);
+		for (const file of DOCUMENTS) {
+			const unknown = runsOf(read(file)).filter((run) => !known.includes(run));
+			assert.deepEqual(unknown, [], file);
+		}
+		const shown = runsOf(CONFIGURATION);
+		for (const name of names) {
+			assert.ok(shown.includes(`@marianmeres/idgate ${name}`), name);
+		}
+		assert.deepEqual(runsOf("npx idgate new-token"), ["idgate new-token"]);
+	});
+});
+
 // --- what must not be in a document -----------------------------------------------------
 
 describe("no document", () => {

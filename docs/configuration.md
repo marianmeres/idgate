@@ -132,7 +132,8 @@ config/
 ```
 
 An edit of any of these takes no restart: the next request sees it. The directory has to exist
-when the program starts, and idgate never writes into it.
+when the server starts, and the server never writes into it, so it can be mounted read-only. What
+writes there is you: with an editor, a script, or the command [`set-password`](#the-passwords).
 
 Only what is in `public/` can be fetched by a visitor, and by any visitor. Never put anything else
 there. The repository has
@@ -212,11 +213,11 @@ by a script that knows nothing of the agents.
 **Make one.** The command prints a new token and its hash. It takes no argument and stores nothing:
 
 ```sh
+# with Node
+npx @marianmeres/idgate new-token
+
 # with Docker Compose, in the directory of the deployment
 docker compose exec app node dist/cli/new-token.js
-
-# as an npm package
-node node_modules/@marianmeres/idgate/dist/cli/new-token.js
 ```
 
 ```
@@ -254,10 +255,10 @@ id;password_hash
 m-7k3q9x2a;scrypt:ln=15:r=8:p=3:…
 ```
 
-| Column          | Also called             | Needed | What it holds                                                                |
-| --------------- | ----------------------- | ------ | ---------------------------------------------------------------------------- |
-| `id`            |                         | yes    | The id of a person in `people.csv`                                           |
-| `password_hash` | `password-hash`, `hash` | yes    | The hash of the password, as the command below prints it. Never the password |
+| Column          | Also called             | Needed | What it holds                                                               |
+| --------------- | ----------------------- | ------ | --------------------------------------------------------------------------- |
+| `id`            |                         | yes    | The id of a person in `people.csv`                                          |
+| `password_hash` | `password-hash`, `hash` | yes    | The hash of the password, as the commands below make it. Never the password |
 
 A row is skipped when its id or its hash is not valid, when an earlier row has the same id, or when
 its id is not a person's. The hash in the example above is cut short, so it would be skipped too. A
@@ -267,14 +268,44 @@ mistake. A person without a row cannot sign in with a password, and without the 
 The file is apart from `people.csv`, so that the list of people can stay the export of a
 spreadsheet that is passed around, while the hashes stay with the operator.
 
-**Make one.** The command prints a new password and its hash, and stores nothing:
+**Give somebody one.** The command finds the person in `people.csv`, by the address or by the id,
+puts the hash of a new password into their row of `passwords.csv`, and prints the password:
+
+```sh
+npx @marianmeres/idgate set-password jana@example.com --config ./config
+```
+
+```
+password: k7mq-x2vd-…
+```
+
+The password is four groups of four letters and digits, and is printed this once. It goes to the
+person, over a way that is safe for one, and is not kept anywhere else. A person who had a password
+has the new one from the next sign-in on.
+
+- Every other row stays as it is, and so do the separator and the names of the columns. The file is
+  replaced as a whole, so idgate never reads a part of it.
+- When the person is not in `people.csv`, the command says so and writes nothing. It does the same
+  when a row of either file cannot be read: an id, an address or a hash is not valid, an earlier row
+  has the same one, or a quote is not closed. A hash that is left of somebody who is not in
+  `people.csv` any more is no reason to refuse, and stays.
+- It makes the file when there is none. **Only its owner can read a new one** (mode `600`), and the
+  user that idgate runs as has to be able to: in the image, that is uid 1000. A file that was there
+  keeps its owner and its mode.
+
+In a project that has the package, `npx` runs the version that is installed. Elsewhere it fetches
+the package from npm. Type the whole name: a package that is called `idgate` alone is not this one.
+
+**Print one, and write the row yourself.** `new-password` prints a password and its hash, and stores
+nothing. That is the way in the image, where the configuration is mounted read-only. The hash goes
+into a row of `passwords.csv`, with the person's id:
 
 ```sh
 # with Docker Compose, in the directory of the deployment
 docker compose exec app node dist/cli/new-password.js
 
-# as an npm package
-node node_modules/@marianmeres/idgate/dist/cli/new-password.js
+# with Node
+npx @marianmeres/idgate new-password
 ```
 
 ```
@@ -282,24 +313,20 @@ password: k7mq-x2vd-…
 password_hash: scrypt:ln=15:r=8:p=3:…
 ```
 
-The password is four groups of four letters and digits. It goes to the person, over a way that is
-safe for one, and is not kept anywhere else. The hash goes into a row of `passwords.csv`, with the
-person's id.
-
-**One that somebody chose.** With `--stdin` the command makes no password. It reads one line from
-its input, of at least 12 characters, and prints the hash. So a person can run it and hand over the
-hash alone:
+**One that somebody chose.** With `--stdin` neither command makes a password. It reads one line from
+its input, of at least 12 characters, and does not print it. So a person can run `new-password` and
+hand over the hash alone:
 
 ```sh
-node node_modules/@marianmeres/idgate/dist/cli/new-password.js --stdin
+npx @marianmeres/idgate new-password --stdin
 ```
 
-At a keyboard the password shows while it is typed. It is never an argument of the command, where
-the shell would keep it.
+At a keyboard the password shows while it is typed. It is never an argument of a command, where the
+shell would keep it.
 
-**Change it, or take it back.** Put a new hash into the row, or take the row out. That counts at
-the next sign-in. There is no page for it: nobody sets or resets a password but the operator. A
-session that has begun [goes on](./security.md#a-password).
+**Take it back.** Take the row out. That counts at the next sign-in. There is no page for any of
+this: nobody sets or resets a password but the operator. A session that has begun
+[goes on](./security.md#a-password).
 
 **Without mail.** `PASSWORDS=true` with `MAIL_TRANSPORT=none` is an instance that sends no mail. Its
 page asks for the address and the password, and none of the `SMTP_…` variables is needed. In code,
@@ -309,7 +336,7 @@ is refused.
 With both, the page starts with the code and has a link to the password. What the page offers
 never depends on the address that was typed, or it would tell who has a password.
 
-In code, `newPassword()` and `hashPassword(password)` do what the command does.
+In code, `newPassword()` and `hashPassword(password)` do what `new-password` does.
 [What a password is worth](./security.md#passwords) is in the security notes.
 
 ## Mail

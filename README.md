@@ -14,8 +14,8 @@ question for an app: **who does this request belong to?** So no app needs a sign
 - There is no database. idgate stores nothing but an access log, and that only if you want one.
 - It has no sign-up, no sign-in with Google or the like, and no screen to manage people.
 - A deployment without a mail server can turn
-  [passwords](./docs/configuration.md#the-passwords) on. The operator sets them, and there is no
-  page to change or to reset one.
+  [passwords](./docs/configuration.md#the-passwords) on. The operator sets them with
+  `npx @marianmeres/idgate set-password`, and there is no page to change or to reset one.
 - It does not sign people in across unrelated domains. The apps share a host, or a parent domain.
 
 ## Where it runs

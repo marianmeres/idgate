@@ -26,13 +26,21 @@ describe("the package", () => {
 		assert.deepEqual(pkg.files, ["dist", "docs", "!docs/diagrams"]);
 	});
 
-	test("has three entries, and no command", () => {
+	test("has three entries, and one command", () => {
 		assert.deepEqual(pkg.exports, {
 			".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
 			"./kit": { types: "./dist/kit.d.ts", default: "./dist/kit.js" },
 			"./demino": { types: "./dist/demino.d.ts", default: "./dist/demino.js" },
 		});
-		assert.equal(pkg.bin, undefined);
+		assert.deepEqual(pkg.bin, { idgate: "./dist/cli/idgate.js" });
+		// The build keeps the first line, and without it a shell would run the file.
+		assert.match(read("src/cli/idgate.ts"), /^#!\/usr\/bin\/env node\n/);
+	});
+
+	test("has the commands that deployments run by their path", () => {
+		for (const name of ["new-token", "new-password"]) {
+			assert.match(read(`src/cli/${name}.ts`), /^if \(import\.meta\.main\) /m);
+		}
 	});
 
 	// Types leave nothing at runtime, so they are not in these lists. A new name is a promise

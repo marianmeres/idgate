@@ -162,6 +162,10 @@ config/
 └── public/          any visitor can fetch this, at /docs/id/public/
 ```
 
+`npx @marianmeres/idgate set-password <email> --config ./config`, in the directory of the app, gives a
+person of `people.csv` [a password](./configuration.md#the-passwords). The app needs no script of its own
+for that.
+
 Do not keep anything in `public/` that is not for everybody. The people may also come from the app's
 database, through [an identity source](./configuration.md#an-identity-source-of-your-own).
 

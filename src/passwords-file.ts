@@ -41,8 +41,8 @@ export interface PasswordRow {
 }
 
 // What a column may be called, letter case aside.
-const ID_COLUMN = ["id"];
-const HASH_COLUMN = ["password_hash", "password-hash", "hash"];
+export const ID_COLUMN = ["id"];
+export const HASH_COLUMN = ["password_hash", "password-hash", "hash"];
 
 /**
  * Every password hash in the file, read now, in file order. Never throws.
@@ -81,8 +81,11 @@ export async function loadPasswords(
 	return passwords;
 }
 
-/** The hashes of the table, and what is wrong with it as the end of a sentence. */
-function readPasswords(table: CsvTable): {
+/**
+ * The hashes of the table, and what is wrong with it as the end of a sentence. When that is
+ * `null`, every row of the table is among them.
+ */
+export function readPasswords(table: CsvTable): {
 	passwords: PasswordRow[];
 	problem: string | null;
 } {

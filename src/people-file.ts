@@ -55,16 +55,7 @@ export async function loadPeople(
 	configDir: string,
 	logger?: IdgateLogger,
 ): Promise<Identity[]> {
-	const file = join(configDir, PEOPLE_FILE);
-	let people: Identity[] = [];
-	let problem: string | null;
-	try {
-		const table = await readCsvTable(file);
-		if (table === null) problem = " does not exist";
-		else ({ people, problem } = readPeople(table));
-	} catch (err) {
-		problem = ` cannot be read: ${err instanceof Error ? err.message : String(err)}`;
-	}
+	const { file, people, problem } = await readPeopleFile(configDir);
 	const outcome = people.length === 0 ? "; nobody can sign in" : "";
 	reportOnce(
 		file,
@@ -74,8 +65,35 @@ export async function loadPeople(
 	return people;
 }
 
-/** The people of the table, and what is wrong with it as the end of a sentence. */
-function readPeople(table: CsvTable): { people: Identity[]; problem: string | null } {
+/** What the people file holds, and what is wrong with it. */
+export interface PeopleReading {
+	/** The file's path. */
+	file: string;
+	people: Identity[];
+	/** The end of a sentence that begins with the file. `null` when nothing is wrong. */
+	problem: string | null;
+	/** Whether every row is in `people`. A group name that was left out takes no row away. */
+	isWhole: boolean;
+}
+
+/**
+ * Reads the file as {@link loadPeople} does, for a caller that has to know what is wrong with
+ * it. Never throws and logs nothing.
+ */
+export async function readPeopleFile(configDir: string): Promise<PeopleReading> {
+	const file = join(configDir, PEOPLE_FILE);
+	const none = { file, people: [], isWhole: false };
+	try {
+		const table = await readCsvTable(file);
+		if (table === null) return { ...none, problem: " does not exist" };
+		return { file, ...readPeople(table) };
+	} catch (err) {
+		const reason = err instanceof Error ? err.message : String(err);
+		return { ...none, problem: ` cannot be read: ${reason}` };
+	}
+}
+
+function readPeople(table: CsvTable): Omit<PeopleReading, "file"> {
 	const idColumn = findColumn(table, ID_COLUMN);
 	const emailColumn = findColumn(table, EMAIL_COLUMN);
 	const nameColumn = findColumn(table, NAME_COLUMN);
@@ -84,20 +102,22 @@ function readPeople(table: CsvTable): { people: Identity[]; problem: string | nu
 	// When the reading stopped at the first row, there are no columns to miss.
 	const unread = unreadRows(table);
 	if (table.columns.length === 0 && unread.length > 0) {
-		return { people: [], problem: `: ${describeRows(unread)}` };
+		return { people: [], problem: `: ${describeRows(unread)}`, isWhole: false };
 	}
 
 	const missing: string[] = [];
 	if (idColumn === -1) missing.push('no "id" column');
 	if (emailColumn === -1) missing.push('no "email" column');
 	if (missing.length > 0) {
-		return { people: [], problem: ` has ${missing.join(" and ")} in its first row` };
+		const problem = ` has ${missing.join(" and ")} in its first row`;
+		return { people: [], problem, isWhole: false };
 	}
 
 	const people: Identity[] = [];
 	const problems: RowProblem[] = [];
 	const ids = new Set<string>();
 	const emails = new Set<string>();
+	let isWhole = unread.length === 0;
 	for (const row of table.rows) {
 		const id = cellOf(row, idColumn);
 		const address = cellOf(row, emailColumn);
@@ -113,6 +133,7 @@ function readPeople(table: CsvTable): { people: Identity[]; problem: string | nu
 		if (email !== null) emails.add(email);
 		if (skipped !== null || email === null) {
 			problems.push({ row: row.number, reason: `skipped: ${skipped}` });
+			isWhole = false;
 			continue;
 		}
 
@@ -133,6 +154,7 @@ function readPeople(table: CsvTable): { people: Identity[]; problem: string | nu
 	}
 
 	problems.push(...unread);
-	if (problems.length > 0) return { people, problem: `: ${describeRows(problems)}` };
-	return { people, problem: people.length === 0 ? " lists nobody" : null };
+	let problem = people.length === 0 ? " lists nobody" : null;
+	if (problems.length > 0) problem = `: ${describeRows(problems)}`;
+	return { people, problem, isWhole };
 }

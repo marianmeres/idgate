@@ -2,12 +2,12 @@
  * `pnpm run smoke:npm`: does the package work for somebody who installs it?
  *
  * It builds and packs the package, checks which files are in the tarball, and installs that
- * into an empty project outside this repository. From there it makes an access token with the
- * package's own command, starts a server, signs a person in, and asks through both kits who is
- * calling.
+ * into an empty project outside this repository. From there it makes an access token and
+ * passwords with the package's own commands, starts a server, signs a person in, and asks
+ * through both kits who is calling.
  *
  * It is not a part of `ci`, because npm fetches the dependencies from the registry. It
- * publishes nothing, removes what it made, and never prints the token.
+ * publishes nothing, removes what it made, and never prints the token or a password.
  *
  * @module
  */
@@ -26,7 +26,7 @@ import {
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { AGENTS_FILE } from "../src/agents-file.ts";
@@ -75,6 +75,7 @@ const REQUIRED = [
 	"dist/demino.d.ts",
 	"dist/main.js",
 	"dist/healthcheck.js",
+	"dist/cli/idgate.js",
 	"dist/cli/new-token.js",
 	"dist/cli/new-password.js",
 	"dist/client/index.html",
@@ -189,13 +190,29 @@ async function checkLoadsNothing(project: string, specifier: string): Promise<vo
 	);
 }
 
-/** A token and its hash, from the command of the installed package. */
-async function makeToken(project: string): Promise<{ token: string; hash: string }> {
-	const command = join(project, "node_modules", NAME, "dist/cli/new-token.js");
-	const printed = await run(process.execPath, [command], {
+/** Runs a command of the installed package, and returns what it printed. */
+type RunCli = (project: string, name: string, ...args: string[]) => Promise<string>;
+
+/** As the documents have it. With `--no`, npx never takes the package from the registry. */
+const runCommand: RunCli = (project, ...args) =>
+	run("npx", ["--no", NAME, ...args], {
 		cwd: project,
+		env: envWithoutPnpm(),
 		isSecret: true,
 	});
+
+/** By the path of its file, which is how the image has it, and older documents of apps. */
+const runFile: RunCli = (project, name, ...args) => {
+	const file = join(project, "node_modules", NAME, `dist/cli/${name}.js`);
+	return run(process.execPath, [file, ...args], { cwd: project, isSecret: true });
+};
+
+/** A token and its hash, from the command of the installed package. */
+async function makeToken(
+	project: string,
+	runCli: RunCli,
+): Promise<{ token: string; hash: string }> {
+	const printed = await runCli(project, "new-token");
 	const [, token, hash] =
 		/^token: (\S+)\ntoken_hash: ([0-9a-f]{64})\n$/.exec(printed) ?? [];
 	// Without the output in the message: it holds a token.
@@ -206,17 +223,27 @@ async function makeToken(project: string): Promise<{ token: string; hash: string
 /** A password and its hash, from the command of the installed package. */
 async function makePassword(
 	project: string,
+	runCli: RunCli,
 ): Promise<{ password: string; hash: string }> {
-	const command = join(project, "node_modules", NAME, "dist/cli/new-password.js");
-	const printed = await run(process.execPath, [command], {
-		cwd: project,
-		isSecret: true,
-	});
+	const printed = await runCli(project, "new-password");
 	const [, password, hash] =
 		/^password: (\S+)\npassword_hash: (\S+)\n$/.exec(printed) ?? [];
 	// Without the output in the message: it holds a password.
 	assert.ok(password && hash, "new-password does not print a password and a hash");
 	return { password, hash };
+}
+
+/** Gives a person of the configuration a new password, and returns it. */
+async function setPassword(
+	project: string,
+	who: string,
+	configDir: string,
+): Promise<string> {
+	const config = relative(project, configDir);
+	const printed = await runCommand(project, "set-password", who, "--config", config);
+	const [, password] = /^password: (\S+)\n$/.exec(printed) ?? [];
+	assert.ok(password, "set-password does not print a password alone");
+	return password;
 }
 
 async function get(url: string | URL): Promise<Response> {
@@ -271,11 +298,12 @@ async function signIn(
 	return jar.header();
 }
 
-/** Signs a person in with a password, the way the page does. */
+/** Signs a person in with a password, the way the page does, or is refused with a 401. */
 async function signInWithPassword(
 	serverUrl: string,
 	email: string,
 	password: string,
+	isRight = true,
 ): Promise<void> {
 	const response = await fetch(`${serverUrl}/api/password/verify`, {
 		method: "POST",
@@ -283,7 +311,8 @@ async function signInWithPassword(
 		body: JSON.stringify({ email, password }),
 		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 	});
-	assert.equal(response.status, 200, "POST /api/password/verify");
+	assert.equal(response.status, isRight ? 200 : 401, "POST /api/password/verify");
+	if (!isRight) return;
 	assert.deepEqual(await response.json(), { ok: true, identity: JANA });
 	assert.ok(response.headers.getSetCookie().length > 0, "it sets no session cookie");
 }
@@ -299,8 +328,10 @@ async function use(project: string, configDir: string): Promise<void> {
 	const { version } = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8"));
 	assert.equal(index.VERSION, version);
 
-	const { token, hash } = await makeToken(project);
-	const made = await makePassword(project);
+	await makeToken(project, runFile);
+	await makePassword(project, runFile);
+	const { token, hash } = await makeToken(project, runCommand);
+	const made = await makePassword(project, runCommand);
 	await writeFile(join(configDir, PEOPLE_FILE), DEFAULT_PEOPLE);
 	await writeFile(
 		join(configDir, PASSWORDS_FILE),
@@ -327,6 +358,10 @@ async function use(project: string, configDir: string): Promise<void> {
 		await checkPage(server.url);
 		const cookie = await signIn(server.url, JANA.email, transport);
 		await signInWithPassword(server.url, JANA.email, made.password);
+		// The server goes on, and sees the new hash at the next sign-in.
+		const next = await setPassword(project, JANA.email, configDir);
+		await signInWithPassword(server.url, JANA.email, made.password, false);
+		await signInWithPassword(server.url, JANA.email, next);
 		const authorization = `Bearer ${token}`;
 		const kits = {
 			"over HTTP": createIdentityKit({ url: server.url }),

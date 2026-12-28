@@ -20,6 +20,7 @@ The source is TypeScript that Node runs directly; `dist/` is built only for publ
 | `pnpm run example`                  | builds the page, then idgate and two apps that use it, on one site     |
 | `pnpm run new-token`                | prints a new access token and its hash                                 |
 | `pnpm run new-password`             | prints a new password and its hash; with `--stdin`, hashes a typed one |
+| `node src/cli/idgate.ts <command>`  | the command of the package: the two above, and `set-password`          |
 | `pnpm test` / `pnpm run test:watch` | `node --test` over `tests/**/*.test.ts`                                |
 | `pnpm run test:e2e`                 | `build:client`, then the page in a browser: `client/e2e/`              |
 | `pnpm run typecheck`                | `tsc --noEmit` over `src`, `tests`, `example` and `scripts`            |
@@ -61,7 +62,10 @@ src/main.ts      the program: an instance out of the environment; `healthcheck.t
                  No other module reads the environment
 src/options.ts, src/env.ts
                  every option with its check and its default; the variables that set them
-src/cli/         commands a person runs, such as `pnpm run new-token`
+src/cli/         commands a person runs. `idgate.ts` is the package's `bin`, and runs the others:
+                 `npx @marianmeres/idgate <command>`
+src/passwords-edit.ts
+                 writes `passwords.csv`, for `set-password`. No module of the server imports it
 src/i18n/        the texts of the page and of the mail, in two catalogs with the same keys
 src/             library source, run by Node straight from `.ts`
 client/          the page, a workspace package of its own that is not published by itself. It
@@ -123,7 +127,8 @@ tmp/             scratch, gitignored
    codes say `identity`; the other two only where one kind is meant.
 6. **The environment** — read only by `src/main.ts` and `src/healthcheck.ts`. Everything else
    takes options, and logs through the logger from them: no `console.*` in `src/`. No token,
-   no password and no cell of `agents.csv` or `passwords.csv` is ever logged.
+   no password and no cell of `agents.csv` or `passwords.csv` is ever logged. A command does
+   not repeat an argument that it refuses: it may be one of them.
 7. **Tests** — `node:test` + `node:assert/strict`; one `*.test.ts` per module under `tests/`.
    `.env` is loaded if present (`--env-file-if-exists`), see `.env.example`. No test reaches
    the network. A server that a test starts takes its port from the operating system.
@@ -147,12 +152,16 @@ tmp/             scratch, gitignored
     that way. What the page offers is `signInWith` of `api/boot`, decided for the deployment
     and never for an address. Each way does the same work, in the same order, for an address
     that is known and one that is not. A password is set by the operator only: no route changes
-    or resets one.
-12. **Publishing** — `dist` and `docs` (`files`), `exports` with `types` first. What each entry
-    exports is pinned by `tests/package.test.ts`. After a change to the entries, `files`, the
-    dependencies or the build, run `pnpm run smoke:npm` and `pnpm run smoke:image`. Releasing
-    is a human action: `pnpm run rp` / `rpm` (patch / minor), or
-    `pnpm run release major --before-push "pnpm run publish:npm"`. `release`
+    or resets one, and the server never writes into the configuration directory. The command
+    `set-password` does, and writes nothing while a row of either file cannot be read.
+12. **Publishing** — `dist` and `docs` (`files`), `exports` with `types` first, and one `bin`.
+    What each entry exports is pinned by `tests/package.test.ts`. The documents write the
+    command as `npx @marianmeres/idgate`, because the bare name on npm is not ours. The files
+    `dist/cli/new-token.js` and `dist/cli/new-password.js` keep their paths: they are run by
+    them in the image, and the documents of apps name them. After a change to the entries, the
+    `bin`, `files`, the dependencies or the build, run `pnpm run smoke:npm` and
+    `pnpm run smoke:image`. Releasing is a human action: `pnpm run rp` / `rpm` (patch /
+    minor), or `pnpm run release major --before-push "pnpm run publish:npm"`. `release`
     (`@marianmeres/release` via npx) runs `version:check` and `ci` before it writes anything
     (`--before-bump`), gives `client/package.json` the new version with `version:sync`
     (`--before-commit`), and the publish runs between the tag and the push (`--before-push`): a
