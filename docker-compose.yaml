@@ -5,7 +5,7 @@
 #     scripts/deploy.sh      starts the version that `.env` names
 #     config/                people.csv, agents.csv, passwords.csv, the look and the texts: see
 #                            `example/config`
-#     log/                   the access log; writable for uid 1000
+#     log/                   the access log; writable for the container's user, see APP_UID
 #
 # There is no database service here, and no network to reach one, on purpose: idgate stores
 # nothing but its access log. Who exists is in `config/`, and a session is in its cookie.
@@ -29,6 +29,9 @@
 services:
   app:
     image: "${APP_IMAGE:?set it in .env}:${APP_IMAGE_TAG:?set it in .env to the version to run}"
+    # The owner of `config/` and `log/`, so that nobody else has to be able to read them. The
+    # default is the user of the image.
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
     # all of it, so a variable of `.env.example` needs no second mention here
     env_file: .env
     environment:

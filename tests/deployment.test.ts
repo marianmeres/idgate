@@ -49,6 +49,8 @@ const FOR_COMPOSE = [
 	"APP_IMAGE",
 	"APP_IMAGE_TAG",
 	"APP_PORT",
+	"APP_UID",
+	"APP_GID",
 	"COMPOSE_PROJECT_NAME",
 	"IDENTITY_NETWORK",
 	"IDENTITY_HOST",
@@ -165,6 +167,16 @@ describe("the compose file", () => {
 	test("is reached from the host only", () => {
 		assert.deepEqual(below("ports"), [`- "127.0.0.1:\${APP_PORT:-${PORT}}:${PORT}"`]);
 		assert.equal(example.get("APP_PORT")?.value, PORT);
+	});
+
+	test("runs as the user that `.env` names, and without one as the image's", () => {
+		assert.match(compose, /^ {4}user: "\$\{APP_UID:-1000\}:\$\{APP_GID:-1000\}"$/m);
+		for (const name of ["APP_UID", "APP_GID"]) {
+			assert.partialDeepStrictEqual(example.get(name), {
+				value: "1000",
+				isSet: false,
+			});
+		}
 	});
 
 	test("mounts the configuration read-only, and the log", () => {

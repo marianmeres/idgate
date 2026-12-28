@@ -28,7 +28,7 @@ cd "$(dirname "$0")/.."
 # Docker would make a missing one itself, as root: a config/ in which nobody exists, and a
 # log/ that idgate could not write into.
 [ -d config ] || fail "there is no config/ in $(pwd): create it, with the people in people.csv"
-[ -d log ] || fail "there is no log/ in $(pwd): create it, writable for uid 1000"
+[ -d log ] || fail "there is no log/ in $(pwd): create it, writable for the user of APP_UID in .env"
 
 # names what is not filled in
 docker compose config --quiet || fail "docker-compose.yaml and .env do not go together"

@@ -194,6 +194,8 @@ takes that for "nobody".
 
 - **Nobody but the operator should read `config/`.** `people.csv` has the addresses of everybody. idgate
   serves only `config/public/`, so make sure that no other web server has the directory in its reach.
+  In a container, [run it as the owner](./deploy.md#the-user-of-the-container), and the files can be
+  closed to everybody else on the host.
 - **`agents.csv` must not be readable by a visitor.** A random token cannot be found from its hash, but the
   file says which agents there are and what they may do. And a token of your own that is short, or a word,
   can be found by trying.

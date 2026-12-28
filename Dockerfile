@@ -30,7 +30,8 @@ COPY package.json ./
 COPY dist/ ./dist/
 
 # A new volume takes the owner from here. A mounted directory keeps its own, so on the host it
-# has to be writable for uid 1000, which is `node`.
+# has to be writable for uid 1000, which is `node`, or for the user that the container is run
+# as in its place: nothing else in the image needs this one.
 #
 # There is no `/config`, on purpose: a container that was given none does not start, and says
 # so. With an empty one it would start and know nobody.

@@ -7,6 +7,7 @@ it runs [idgate inside itself](./embedding.md). What a setting means is in
 
 - [The image](#the-image)
 - [The first start](#the-first-start)
+- [The user of the container](#the-user-of-the-container)
 - [The reverse proxy](#the-reverse-proxy)
 - [The identity URL of an app](#the-identity-url-of-an-app)
 - [Apps in containers](#apps-in-containers)
@@ -21,14 +22,16 @@ it runs [idgate inside itself](./embedding.md). What a setting means is in
 
 `ghcr.io/marianmeres/idgate:<version>`, for `linux/amd64`. There is no tag `latest`, so a deployment
 always says which version it runs. On another processor build it from the repository, with
-`sh scripts/build-image.sh <version>`.
+`sh scripts/build-image.sh <version>`. To only try a deployment out on a Mac with an Apple processor, let
+Docker emulate the other one: `DOCKER_DEFAULT_PLATFORM=linux/amd64 sh scripts/deploy.sh`. Without that,
+the pull ends with "no matching manifest".
 
 |                             | In the container                             |
 | --------------------------- | -------------------------------------------- |
 | Port                        | `21499`                                      |
 | The configuration directory | `/config`, only read                         |
 | The access log              | `/log`                                       |
-| User                        | `node`, uid 1000                             |
+| User                        | `node`, uid 1000, unless `APP_UID` is set    |
 | Health check                | asks `health` under the path of `PUBLIC_URL` |
 
 ## The first start
@@ -44,8 +47,8 @@ config/                people.csv, agents.csv, passwords.csv, the look and the t
 log/                   the access log
 ```
 
-`log/` has to be writable for uid 1000: `sudo chown 1000:1000 log`. The same user has to be able to read
-`config/`.
+The container has to be able to read `config/` and to write into `log/`. So when your user is not uid 1000,
+say in the next step [who runs it](#the-user-of-the-container).
 
 **2. The settings.** Copy `.env.example` to `.env` and fill in the empty ones. For a site at
 `https://example.com` whose idgate is under `/id`:
@@ -84,6 +87,22 @@ whether the mail server can be reached.
 
 A second idgate on the same host needs a directory, an `APP_PORT`, a `COMPOSE_PROJECT_NAME`, an
 `IDENTITY_NETWORK` and a `PUBLIC_URL` of its own.
+
+## The user of the container
+
+**Run it as the owner of `config/` and `log/`.** `id -u` and `id -g` print the two numbers for `.env`:
+
+```sh
+APP_UID=1002
+APP_GID=1002
+```
+
+The files then need to be open to nobody else: `chmod 600 config/*.csv` keeps the list of the people from
+the other accounts of the host. The access log belongs to the same user, who can copy it and clean it up
+without `sudo`. Do not set `0`, which is root.
+
+Without the two settings the container runs as uid 1000. Where that is not the owner, the other way is to
+give that user the log, with `sudo chown 1000:1000 log`, and to let it read `config/`.
 
 ## The reverse proxy
 

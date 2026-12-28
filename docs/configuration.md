@@ -105,16 +105,18 @@ These are read by the program and have no option.
 | `SMTP_CONNECTION_TIMEOUT_MS`   | the mail library's   | How long to wait for a connection                              |
 | `SMTP_SOCKET_TIMEOUT_MS`       | the mail library's   | How long to wait for an answer                                 |
 
-A deployment with Docker Compose has six more, which only the compose file reads:
+A deployment with Docker Compose has eight more, which only the compose file reads:
 
-| Variable               | What it is                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------- |
-| `APP_IMAGE`            | Where the image comes from, without a tag                                                 |
-| `APP_IMAGE_TAG`        | The version to run                                                                        |
-| `APP_PORT`             | The port on the host, `21499` by default, on `127.0.0.1` only                             |
-| `COMPOSE_PROJECT_NAME` | The name of the compose project                                                           |
-| `IDENTITY_NETWORK`     | The Docker network that [the containers of the apps](./deploy.md#apps-in-containers) join |
-| `IDENTITY_HOST`        | The host name of idgate in that network                                                   |
+| Variable               | What it is                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `APP_IMAGE`            | Where the image comes from, without a tag                                                       |
+| `APP_IMAGE_TAG`        | The version to run                                                                              |
+| `APP_PORT`             | The port on the host, `21499` by default, on `127.0.0.1` only                                   |
+| `APP_UID`              | The [user](./deploy.md#the-user-of-the-container) that the container runs as, `1000` by default |
+| `APP_GID`              | The group of that user, `1000` by default                                                       |
+| `COMPOSE_PROJECT_NAME` | The name of the compose project                                                                 |
+| `IDENTITY_NETWORK`     | The Docker network that [the containers of the apps](./deploy.md#apps-in-containers) join       |
+| `IDENTITY_HOST`        | The host name of idgate in that network                                                         |
 
 [`.env.example`](https://github.com/marianmeres/idgate/blob/HEAD/.env.example) has all of them, with
 a comment each.

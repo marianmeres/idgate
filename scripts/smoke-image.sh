@@ -103,9 +103,9 @@ mkdir -p "$deployment/scripts" "$deployment/log"
 cp docker-compose.yaml "$deployment/"
 cp scripts/deploy.sh "$deployment/scripts/"
 cp -R example/config "$deployment/config"
-# The container's user is not the one who runs this.
-chmod -R a+rX "$deployment/config"
-chmod a+rwx "$deployment/log"
+# Closed to everybody but their owner, who the container is to run as.
+chmod 600 "$deployment"/config/*.csv
+chmod 700 "$deployment/log"
 
 refuses "no .env" sh scripts/deploy.sh
 
@@ -140,6 +140,8 @@ echo "checking what the compose file comes to"
 there docker compose config --format json >"$work/compose.json"
 sed -e 's/^IDENTITY_NETWORK=.*/IDENTITY_NETWORK=club/' \
 	-e 's/^IDENTITY_HOST=.*/IDENTITY_HOST=who/' \
+	-e 's/^# APP_UID=.*/APP_UID=1002/' \
+	-e 's/^# APP_GID=.*/APP_GID=1003/' \
 	"$work/filled.env" >"$deployment/.env"
 there docker compose config --format json >"$work/compose-renamed.json"
 
@@ -159,6 +161,9 @@ assert.equal(app.image, "ghcr.io/marianmeres/idgate:0.1.0");
 
 const ports = app.ports.map((p) => [p.host_ip, String(p.published), p.target]);
 assert.deepEqual(ports, [["127.0.0.1", "21499", 21499]]);
+
+assert.equal(app.user, "1000:1000");
+assert.equal(renamed.services.app.user, "1002:1003");
 
 const volumes = app.volumes.map((v) => [v.type, basename(v.source), v.target, !!v.read_only]);
 assert.deepEqual(volumes, [
@@ -206,6 +211,8 @@ port="${IDGATE_SMOKE_PORT:-$(node --input-type=module --eval '
 sed -e "s/^APP_IMAGE=.*/APP_IMAGE=idgate/" \
 	-e "s/^APP_IMAGE_TAG=.*/APP_IMAGE_TAG=$tag/" \
 	-e "s/^APP_PORT=.*/APP_PORT=$port/" \
+	-e "s/^# APP_UID=.*/APP_UID=$(id -u)/" \
+	-e "s/^# APP_GID=.*/APP_GID=$(id -g)/" \
 	-e "s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=$name/" \
 	-e "s/^IDENTITY_NETWORK=.*/IDENTITY_NETWORK=$name/" \
 	-e "s/^# MAIL_TRANSPORT=.*/MAIL_TRANSPORT=log/" \
@@ -233,6 +240,8 @@ quietly there sh scripts/deploy.sh || fail "it could not be deployed"
 container="$(there docker compose ps --quiet app)"
 health="$(docker inspect --format '{{.State.Status}} {{.State.Health.Status}}' "$container")"
 [ "$health" = "running healthy" ] || fail "the container is not healthy: $health"
+user="$(docker exec "$container" id -u)"
+[ "$user" = "$(id -u)" ] || fail "the container runs as uid $user, and not as APP_UID says"
 
 echo "using it on port $port"
 node --input-type=module - "http://127.0.0.1:$port/id" "$container" <<'JS'
