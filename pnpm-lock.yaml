@@ -208,16 +208,16 @@ importers:
         version: 1.5.0
     devDependencies:
       '@biomejs/biome':
-        specifier: ^2.6.3
+        specifier: ^2.6.12
         version: 2.6.12
       '@marianmeres/sync-versions':
         specifier: ^0.2.0
         version: 0.2.0
       '@types/node':
-        specifier: ^26.6.5
+        specifier: ^26.6.12
         version: 26.6.12
       typescript:
-        specifier: ^7.0.2
+        specifier: ^7.1.2
         version: 7.1.2
 
   client:
@@ -226,19 +226,19 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0
       '@marianmeres/stuic':
-        specifier: ^3.223.0
-        version: 3.224.0(svelte@5.63.0)
+        specifier: ^3.226.0
+        version: 3.226.0(svelte@5.63.0)
       '@playwright/test':
-        specifier: ^1.66.0
+        specifier: ^1.66.1
         version: 1.66.1
       '@sveltejs/vite-plugin-svelte':
-        specifier: ^7.3.3
+        specifier: ^7.4.0
         version: 7.4.0(svelte@5.63.0)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
       '@types/node':
-        specifier: ^26.6.5
+        specifier: ^26.6.12
         version: 26.6.12
       prettier:
         specifier: ^3.10.3
@@ -247,10 +247,10 @@ importers:
         specifier: ^4.2.0
         version: 4.2.0(prettier@3.10.3)(svelte@5.63.0)
       svelte:
-        specifier: ^5.61.1
+        specifier: ^5.63.0
         version: 5.63.0
       svelte-check:
-        specifier: ^4.8.1
+        specifier: ^4.8.2
         version: 4.8.2(picomatch@4.0.7)(svelte@5.63.0)(typescript@5.9.3)
       tailwindcss:
         specifier: ^4.3.5
@@ -259,7 +259,7 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
       vite:
-        specifier: ^8.4.4
+        specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)
 
 packages:
@@ -422,8 +422,8 @@ packages:
   '@marianmeres/store@3.1.1':
     resolution: {integrity: sha512-oaUNTmTOjLIaa9An/zYyPkZFqwUj6ajdhv3v9069rH+o/d7PBb9a+V9Lvxxe9pjeKdYwnvpiR1j0NXk7MypVJg==}
 
-  '@marianmeres/stuic@3.224.0':
-    resolution: {integrity: sha512-8fqZIjL0yTXlI9C0tg5AxsfNIBNXpwvaTtmwptc98YGOVfd6WTakegf3f89U4PV5drE6WM3y8nhTJjvrYZ9Eig==}
+  '@marianmeres/stuic@3.226.0':
+    resolution: {integrity: sha512-xOIQa9troa1ZUzVBb2UepSHUgkhLLksFxxn7ZLo4UhNqHmklBCVxa4n4bFKETCNp5YCqaBhqQBkkSI0e9qfE6g==}
     peerDependencies:
       '@codemirror/commands': ^6.0.0
       '@codemirror/lang-markdown': ^6.0.0
@@ -1294,7 +1294,7 @@ snapshots:
     dependencies:
       '@marianmeres/pubsub': 3.1.0
 
-  '@marianmeres/stuic@3.224.0(svelte@5.63.0)':
+  '@marianmeres/stuic@3.226.0(svelte@5.63.0)':
     dependencies:
       '@marianmeres/calendar-utils': 2.1.0
       '@marianmeres/clog': 3.23.1
