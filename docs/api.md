@@ -271,6 +271,7 @@ The routes of a way to sign in are there only in an instance that has it: the tw
 need `mail`, and the one under `/api/password` needs `passwords`. Elsewhere they are a `404`.
 
 - An answer under `/api` is JSON, and is not to be stored.
+- Every answer [tells search engines](./security.md#the-page-and-the-mail) not to list it.
 - A body is a JSON object of up to 16 kB, sent as `application/json` and with its length.
 - A `HEAD` works wherever a `GET` does.
 

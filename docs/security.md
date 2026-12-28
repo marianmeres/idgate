@@ -152,6 +152,9 @@ So a link to your idgate cannot be used to send people to a site of somebody els
 - A name, a title or any other text of a deployment is shown as text. HTML in it is not markup, neither on
   the page nor in the mail.
 - The answers with somebody's data are not to be stored by a browser or a proxy.
+- Every answer has `X-Robots-Tag: noindex, nofollow`, so the sign-in page is in no search result. Leave
+  the path out of the `Disallow` rules of the site's `robots.txt`: a search engine that may not fetch the
+  page does not see the header, and can list the bare address when something links to it.
 
 ## What the apps are told
 

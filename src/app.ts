@@ -19,7 +19,8 @@
  * page's own, and they look at the cookie only: an `Authorization` header means nothing to
  * them.
  *
- * Every JSON answer is `no-store`, and every error is `{ "error": "<text>" }`. An error that
+ * Every answer, the page's too, tells search engines to leave it out: a sign-in page is no
+ * search result. Every JSON answer is `no-store`, and every error is `{ "error": "<text>" }`. An error that
  * was not raised on purpose, such as a file that cannot be written, gives the text of its
  * status and nothing more. What went wrong is in the log.
  *
@@ -327,7 +328,7 @@ export function createIdgate(options: IdgateOptions): Idgate {
 	const app = demino(o.basePath, [], {
 		logger: deminoLogger(o),
 		errorHandler: (_req, _info, ctx) => ({ error: errorText(ctx.error) }),
-		onResponse: noStoreJson,
+		onResponse: answerHeaders,
 		// The exact time an answer took would help whoever looks for a difference between an
 		// address that is known and one that is not.
 		noXResponseTime: true,
@@ -679,8 +680,12 @@ function errorText(error: Error | null): string {
 	return error?.message || "Error";
 }
 
-/** Sees every answer of the app, errors included. A route may have said something stricter. */
-const noStoreJson: DeminoResponseHook = (_req, _info, _ctx, response) => {
+/**
+ * Sees every answer of the app, errors and redirects included. A route may have said something
+ * stricter than `no-store`.
+ */
+const answerHeaders: DeminoResponseHook = (_req, _info, _ctx, response) => {
+	response.headers.set("x-robots-tag", "noindex, nofollow");
 	const type = response.headers.get("content-type")?.toLowerCase() ?? "";
 	if (type.startsWith("application/json") && !response.headers.has("cache-control")) {
 		response.headers.set("cache-control", "no-store");

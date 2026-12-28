@@ -97,6 +97,35 @@ for (const publicUrl of ["https://example.com", "https://example.com/id"]) {
 				assertPageHeaders(again);
 			}));
 
+		test("no answer is for a search engine to list, whatever was asked for", () =>
+			run(async (t) => {
+				await t.writeConfig("public/logo.svg", LOGO);
+				const etag = (await t.fetch("/")).headers.get("etag") ?? "";
+				const answers: [number, string, RequestInit?][] = [
+					[200, "/"],
+					[200, "/?return=%2Fdocs%2F"],
+					[200, "/", { method: "HEAD" }],
+					[304, "/", { headers: { "if-none-match": etag } }],
+					[200, ASSET],
+					[200, "/public/logo.svg"],
+					[200, "/favicon.svg"],
+					[200, "/theme.css"],
+					[200, "/health"],
+					[200, "/api/boot"],
+					[200, "/api/whoami"],
+					[404, "/nothing"],
+					[405, "/api/otp/request"],
+				];
+				if (publicUrl.endsWith("/id")) answers.push([301, ""]);
+				for (const [status, path, init] of answers) {
+					const res = await t.fetch(path, init);
+					assert.equal(res.status, status, path);
+					const robots = res.headers.get("x-robots-tag");
+					assert.equal(robots, "noindex, nofollow", `${status} ${path}`);
+					await res.body?.cancel();
+				}
+			}));
+
 		test("a file under assets/ is kept for good", () =>
 			run(async (t) => {
 				const res = await t.fetch(ASSET);
