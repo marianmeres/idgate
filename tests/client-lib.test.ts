@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { LogRecord } from "../client/src/lib/access-log.ts";
 import {
+	countryName,
 	detailKey,
 	eventKey,
 	formatTime,
@@ -217,6 +218,14 @@ describe("a record of the access log", () => {
 		assert.equal(detailKey(recordOf({ event: "logout" })), null);
 		assert.equal(detailKey(recordOf({ event: "otp_requested", known: true })), null);
 		assert.equal(detailKey(recordOf({})), null);
+	});
+
+	test("has the name of its country, or the code when there is none", () => {
+		assert.equal(countryName("SK", "sk"), "Slovensko");
+		assert.equal(countryName("SK", "en"), "Slovakia");
+		assert.equal(countryName("QX", "en"), "QX");
+		assert.equal(countryName("not a country", "en"), "not a country");
+		assert.equal(countryName("SK", "not a language"), "SK");
 	});
 
 	test("has its time in words, also for a language that nobody knows", () => {

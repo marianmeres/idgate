@@ -98,6 +98,11 @@ export interface IdgateOptions {
 	 * files, so it needs a `logDir`. Default: none, and there is no such screen.
 	 */
 	logGroups?: string[];
+	/**
+	 * An IPinfo Lite database file (`.mmdb`). With it, that screen shows the country of an IP
+	 * address. It is loaded when the log is first read. Default: none, and no countries.
+	 */
+	ipCountryDb?: string | null;
 	/** Is handed every record of the access log, and awaited. Default: none. */
 	onAccess?: AccessHook;
 	/** The languages offered. Default `["en", "sk"]`. */
@@ -158,6 +163,8 @@ export interface ResolvedOptions {
 	logDir: string | null;
 	/** In lower case, each once. Empty for no screen that shows the log. */
 	logGroups: string[];
+	/** As given, or `null` for none. */
+	ipCountryDb: string | null;
 	/** As given, or `null` for none. */
 	onAccess: AccessHook | null;
 	languages: string[];
@@ -284,6 +291,7 @@ export function resolveOptions(input: IdgateOptions): ResolvedOptions {
 		identities: resolveIdentities(input.identities, passwords),
 		logDir,
 		logGroups: resolveLogGroups(input.logGroups, logDir),
+		ipCountryDb: resolveIpCountryDb(input.ipCountryDb),
 		onAccess: resolveOnAccess(input.onAccess),
 		languages,
 		defaultLanguage,
@@ -462,6 +470,18 @@ function resolveLogGroups(input: unknown, logDir: string | null): string[] {
 		throw fail(name, 'needs a "logDir": what these groups may read are its files');
 	}
 	return [...groups];
+}
+
+/**
+ * Whether the file is there is not asked here: it may arrive later, and the log can be read
+ * without it. Nor does it need `logGroups`, without which nobody looks for a country.
+ */
+function resolveIpCountryDb(input: unknown): string | null {
+	if (input === undefined || input === null) return null;
+	if (typeof input !== "string" || input.trim() === "") {
+		throw fail("ipCountryDb", "must be the path of a file and not empty");
+	}
+	return input;
 }
 
 function resolveMail(input: unknown): MailOptions | null {

@@ -45,6 +45,18 @@ export function detailKey({ event, method, reason }: LogRecord): string | null {
 	return `access_log.reason_${reason === "mismatch" ? `wrong_${how}` : reason}`;
 }
 
+/**
+ * What `lang` calls a country, such as "Slovensko" for `SK`, or the code itself when there is
+ * no name for it. The names come from the browser, so any language has them.
+ */
+export function countryName(code: string, lang: string): string {
+	try {
+		return new Intl.DisplayNames([lang], { type: "region" }).of(code) ?? code;
+	} catch {
+		return code;
+	}
+}
+
 /** The date and the time in the reader's own time zone, as `lang` writes them. */
 export function formatTime(time: string, lang: string): string {
 	const date = new Date(time);

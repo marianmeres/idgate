@@ -58,6 +58,7 @@ import {
 import { loadAllCustomMessages } from "./i18n/load.ts";
 import type { IdentitySource } from "./identity.ts";
 import { isIdentityId, MAX_EMAIL_LENGTH, normalizeEmail } from "./identity.ts";
+import { createIpCountries } from "./ip-countries.ts";
 import type { Credentials, Identity, IdentityAnswer, IdentityKit } from "./kit.ts";
 import { CONTRACT_VERSION, credentialsOf, IdentityUnavailableError } from "./kit.ts";
 import { buildOtpMail, sendMail } from "./mail.ts";
@@ -103,7 +104,10 @@ export interface Idgate {
 	 * @throws {ConfigError} that names `logDir`.
 	 */
 	checkWritable(): Promise<void>;
-	/** Stops the access log's timer. Nothing else is left running. */
+	/**
+	 * Stops the access log's timer, and the watching of the file of `ipCountryDb`. Nothing else
+	 * is left running.
+	 */
 	close(): Promise<void>;
 }
 
@@ -144,10 +148,15 @@ export interface SignInAnswer {
 
 /** What `GET /api/log` answers. */
 export interface LogAnswer {
-	/** The newest first, as they were written, but for the name. */
+	/** The newest first, as they were written, but for the name and the country. */
 	records: (AccessRecord & {
 		/** The name that the person has now, when the record is of one there still is. */
 		name?: string;
+		/**
+		 * The country of `ip` by the database of today, as two capital letters. Not there when
+		 * it is not known, and never without `ipCountryDb`.
+		 */
+		country?: string;
 	})[];
 	/** What to send as `before` for older ones, or `null` when there are none. */
 	next: string | null;
@@ -196,6 +205,7 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		now: o.now,
 		logger: o.logger,
 	});
+	const ipCountries = createIpCountries({ file: o.ipCountryDb, logger: o.logger });
 
 	/**
 	 * What the identity source answers to one lookup. A source that cannot answer fails the
@@ -495,11 +505,19 @@ export function createIdgate(options: IdgateOptions): Idgate {
 			const query = parseLogQuery(ctx.url.searchParams);
 			if (query === null) throw createHttpError(400, "invalid_query");
 			const { records, next } = await readLogPage(logDir, query);
-			const nameOf = await namesOf(records);
+			const [nameOf, countryOf] = await Promise.all([
+				namesOf(records),
+				ipCountries.load(),
+			]);
 			return {
 				records: records.map((record) => {
 					const name = nameOf(record);
-					return name === undefined ? record : { ...record, name };
+					const country = countryOf(record.ip);
+					return {
+						...record,
+						...(name !== undefined && { name }),
+						...(country !== null && { country }),
+					};
 				}),
 				next: next === null ? null : formatPlace(next),
 			};
@@ -520,6 +538,7 @@ export function createIdgate(options: IdgateOptions): Idgate {
 		checkWritable: () => accessLog.checkWritable(),
 		async close() {
 			accessLog.stop();
+			await ipCountries.close();
 		},
 	};
 }

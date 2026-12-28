@@ -86,6 +86,7 @@ export const sk: Messages = {
 	"access_log.reason_no_password": "Táto osoba nemá heslo.",
 	"access_log.reason_unknown": "Adresa nikomu nepatrí.",
 	"access_log.no_address": "Bez adresy",
+	"access_log.ip_credit": "Údaje o IP adresách poskytuje",
 	"access_log.older": "Staršie",
 	"access_log.loading": "Načítava sa…",
 	"access_log.empty": "Nie je čo zobraziť.",

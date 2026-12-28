@@ -176,6 +176,9 @@ names a group. Think of these before you do:
   may not read the log gets the page there, and no record.
 - What a stranger typed is shown as text, and never as markup.
 - One request looks through 4 MiB of the files at most, so a search does not keep the server busy.
+- **[The country of an IP address](./configuration.md#the-country-of-an-ip-address) is looked up in a file on
+  the server.** No address goes to anybody else for it. The country is a guess, so do not take it for a proof
+  of who somebody was.
 - **Reading it is not recorded.** The log says who signed in, and not who looked.
 
 ## What the apps are told

@@ -50,6 +50,12 @@ const site = await startExampleSite({
 	configDir: configDir(),
 	logDir: logDir(),
 	logGroups: ["board"],
+	ipCountryDb: fileURLToPath(
+		new URL(
+			"../../tests/fixtures/ip-country/ipinfo_lite_sample.mmdb",
+			import.meta.url,
+		),
+	),
 	mail,
 	passwords: true,
 	supportEmail: SUPPORT_EMAIL,

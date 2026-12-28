@@ -82,6 +82,7 @@ describe("the optional variables", () => {
 	const ALL = {
 		LOG_DIR: "/srv/idgate/log",
 		LOG_GROUPS: " board, ,it-ops ",
+		IP_COUNTRY_DB: " /srv/ipinfo/ipinfo_lite.mmdb ",
 		LANGUAGES: " sk, en ,,de ",
 		DEFAULT_LANGUAGE: "en",
 		THEME: "blue",
@@ -116,6 +117,7 @@ describe("the optional variables", () => {
 			passwords: true,
 			logDir: "/srv/idgate/log",
 			logGroups: ["board", "it-ops"],
+			ipCountryDb: "/srv/ipinfo/ipinfo_lite.mmdb",
 			languages: ["sk", "en", "de"],
 			defaultLanguage: "en",
 			theme: "blue",
@@ -162,6 +164,7 @@ describe("the optional variables", () => {
 		const o = resolve(read());
 		assert.equal(o.logDir, null);
 		assert.deepEqual(o.logGroups, []);
+		assert.equal(o.ipCountryDb, null);
 		assert.deepEqual(o.languages, ["en", "sk"]);
 		assert.equal(o.defaultLanguage, "en");
 		assert.equal(o.theme, "zinc");

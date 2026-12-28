@@ -263,6 +263,38 @@ test("it follows the language, and a label of the deployment is text", async ({
 	await expectFits(page);
 });
 
+test("a public IP address has its country, with the credit that the data asks for", async ({
+	page,
+}) => {
+	writeLater(
+		"2099-01",
+		["unknown", "192.168.1.1", "1.0.16.1", "1.0.0.1"].map((ip, n) =>
+			recordOf(n, { ip }),
+		),
+	);
+	const credit = (t: typeof en) => `${t("access_log.ip_credit")} IPinfo`;
+	await openLog(page);
+	await expect(entries(page).nth(0)).toContainText(/ · 1\.0\.0\.1 · Australia$/);
+	await expect(entries(page).nth(1)).toContainText(/ · 1\.0\.16\.1 · Japan$/);
+	await expect(entries(page).nth(2)).toContainText(/ · 192\.168\.1\.1\s*$/);
+	await expect(entries(page).nth(3)).toContainText(/ · unknown\s*$/);
+	await expect(page.getByText(credit(en))).toBeVisible();
+	const link = page.getByRole("link", { name: "IPinfo", exact: true });
+	await expect(link).toHaveAttribute("href", "https://ipinfo.io");
+	await expectFits(page);
+
+	await page.getByRole("radio", { name: "slovenčina" }).click();
+	await expect(entries(page).nth(0)).toContainText(/ · 1\.0\.0\.1 · Austrália$/);
+	await expect(page.getByText(credit(textsOf("sk")))).toBeVisible();
+	await expectFits(page);
+
+	// None on the screen has a country, so there is nothing to give credit for.
+	await page.getByRole("radio", { name: "English" }).click();
+	await search(page).fill("192.168.1.1");
+	await expect(entries(page)).toHaveCount(1);
+	await expect(link).toHaveCount(0);
+});
+
 test("a part of a long log with nothing in it says that there is more", async ({
 	page,
 }) => {

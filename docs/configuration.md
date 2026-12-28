@@ -45,6 +45,7 @@ Docker Compose does, and so does Node when it is asked to: `node --env-file=.env
 | `identities`                       |                            | none: the files                     | [An identity source of your own](#an-identity-source-of-your-own), in place of `people.csv`, `agents.csv` and `passwords.csv`                                   |
 | `logDir`                           | `LOG_DIR`                  | none                                | The directory of [the access log](#the-access-log). Not `configDir`, and not inside it                                                                          |
 | `logGroups`                        | `LOG_GROUPS`               | none                                | The groups whose people may [read the access log on the page](#reading-it-on-the-page): a list in code, separated by commas in the variable. It needs `logDir`  |
+| `ipCountryDb`                      | `IP_COUNTRY_DB`            | none                                | The database file that gives [the country of an IP address](#the-country-of-an-ip-address) on that page                                                         |
 | `onAccess`                         |                            | none                                | A function that is handed every record of [the access log](#the-access-log)                                                                                     |
 | `languages`                        | `LANGUAGES`                | `en,sk`                             | [The languages](#texts-and-languages) offered: a list in code, separated by commas in the variable                                                              |
 | `defaultLanguage`                  | `DEFAULT_LANGUAGE`         | the first of `languages`            | For a visitor whose browser asks for none of them                                                                                                               |
@@ -557,6 +558,34 @@ see it, and can correct the file before they give up.
 - The files are only read, and a line that is not a record is passed over.
 
 Read [what this opens](./security.md#the-access-log-on-the-page) before you turn it on.
+
+### The country of an IP address
+
+With `ipCountryDb` as well, the country stands after each IP address on that page, in the language of
+the page. So a member at home is told from somebody on another continent at a glance:
+
+```sh
+IP_COUNTRY_DB=/srv/ipinfo/ipinfo_lite.mmdb
+```
+
+It is the path of an [IPinfo Lite](https://ipinfo.io/lite) database, which is free, in the MMDB format.
+idgate does not come with one and does not download one:
+[the deployment](./deploy.md#the-countries-in-the-access-log) does that.
+
+- **It is a good guess, and no more.** A VPN, a phone abroad and the network of a company all give
+  another country. So the page does not mark a foreign one, and nobody is refused for theirs.
+- It is looked up when the log is read, by the database of **today**, as the name is. So the records from
+  before the setting have a country too, and the one beside an old record may change. The files and
+  `onAccess` do not have it.
+- A private address has none, and neither has one that the database does not know.
+- The database is loaded when somebody first opens the log, and then takes some 24 MB of memory. A new file
+  in its place is in use within seconds, without a restart.
+- While the file is missing or cannot be used, the log is shown without countries, and the program logs why,
+  once. The next time that somebody opens it, the file is tried again. Signing in never depends on it.
+- Without `logGroups` the setting does nothing.
+
+Below the list the page says that the data is from IPinfo, with a link. The licence of the data asks for
+that, so keep it when you build a page of your own.
 
 ## An identity source of your own
 

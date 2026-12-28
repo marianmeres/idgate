@@ -1,7 +1,7 @@
 // The access log on a screen of the page: who may read it, what they get, and who is told
 // where it is.
 import assert from "node:assert/strict";
-import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import type { AccessRecord } from "../src/access-log.ts";
@@ -15,8 +15,10 @@ import { hashToken, newToken } from "../src/tokens.ts";
 import type { TestIdgate, TestIdgateInput } from "./helpers.ts";
 import {
 	BOT,
+	codeFrom,
 	createCookieJar,
 	createTestIdgate,
+	IP_COUNTRY_DB,
 	JANA,
 	JANA_PASSWORD,
 	PETER,
@@ -26,6 +28,7 @@ import {
 	signInAs,
 	sourceOf,
 	TEST_IP,
+	waitFor,
 	withTestIdgate,
 } from "./helpers.ts";
 
@@ -35,7 +38,7 @@ const FILE = "access-2026-12.jsonl";
 const LOG_URL = "https://example.com/id/log";
 
 interface LogBody {
-	records: (AccessRecord & { name?: string })[];
+	records: (AccessRecord & { name?: string; country?: string })[];
 	next: string | null;
 }
 
@@ -486,5 +489,110 @@ describe("logUrl", () => {
 				{ publicUrl },
 			);
 		}
+	});
+});
+
+describe("the countries beside the records", () => {
+	const recordFrom = (ip: string): AccessRecord => ({
+		time: TIME,
+		event: "login_failed",
+		email: "nobody@example.com",
+		ip,
+	});
+	const AUSTRALIAN = recordFrom("1.0.0.1");
+
+	/** The lines that say something of the database. */
+	const saidOf = (t: TestIdgate) =>
+		t.logger.lines.filter(({ text }) => text.includes("IP countries"));
+
+	test("are those of the public addresses, also of records from before", () =>
+		withLog(
+			async (t) => {
+				const jar = await signInAs(t, JANA.email);
+				const places = ["1.0.0.1", "1.0.16.1", "192.168.1.1", "unknown"];
+				await writeLog(t, places.map(recordFrom));
+				const { records } = await readLog(t, jar);
+				assert.deepEqual(records.toReversed(), [
+					{ ...recordFrom("1.0.0.1"), country: "AU" },
+					{ ...recordFrom("1.0.16.1"), country: "JP" },
+					recordFrom("192.168.1.1"),
+					recordFrom("unknown"),
+				]);
+				assert.deepEqual(saidOf(t), []);
+			},
+			{ options: { ipCountryDb: IP_COUNTRY_DB } },
+		));
+
+	test("are none without the option", () =>
+		withLog(async (t) => {
+			const jar = await signInAs(t, JANA.email);
+			await writeLog(t, [AUSTRALIAN]);
+			const { records } = await readLog(t, jar);
+			assert.deepEqual(records, [AUSTRALIAN]);
+		}));
+
+	test("are none while there is no database, which only a reader finds out", async () => {
+		const options = { ipCountryDb: "" };
+		await withTestIdgate({}, async ({ dirs }) => {
+			// In a directory that is there as long as the instance below.
+			options.ipCountryDb = join(dirs.config, "ipinfo_lite.mmdb");
+			await withLog(
+				async (t) => {
+					const peter = await signInAs(t, PETER.email);
+					for (const jar of [peter, createCookieJar()]) {
+						const res = await t.fetch("/api/log", { jar });
+						assert.ok([401, 403].includes(res.status));
+						await res.body?.cancel();
+					}
+					const jar = await signInAs(t, JANA.email);
+					await t.fetch("/api/log?limit=0", { jar });
+					assert.deepEqual(saidOf(t), []);
+
+					await writeLog(t, [AUSTRALIAN]);
+					for (let i = 0; i < 3; i++) {
+						const { records } = await readLog(t, jar);
+						assert.deepEqual(records, [AUSTRALIAN]);
+					}
+					assert.deepEqual(
+						saidOf(t).map(({ level }) => level),
+						["warn"],
+					);
+
+					await copyFile(IP_COUNTRY_DB, options.ipCountryDb);
+					const { records } = await readLog(t, jar);
+					assert.deepEqual(records, [{ ...AUSTRALIAN, country: "AU" }]);
+				},
+				{ options },
+			);
+		});
+	});
+
+	test("are not in the files, and signing in is the same whatever there is", async () => {
+		const files = new Set<string>();
+		for (const ipCountryDb of [
+			null,
+			IP_COUNTRY_DB,
+			"/nonexistent",
+			import.meta.filename,
+		]) {
+			await withLog(
+				async (t) => {
+					const jar = createCookieJar();
+					const init = { jar, ip: "1.0.0.1" };
+					const { email } = JANA;
+					await t.post("/api/otp/request", { email }, init);
+					await waitFor(() => t.transport.sent.length > 0, "the code");
+					const code = codeFrom(t.transport.sent.at(-1));
+					const res = await t.post("/api/otp/verify", { email, code }, init);
+					assert.equal(res.status, 200);
+					await res.body?.cancel();
+					const { records } = await readLog(t, jar);
+					assert.equal(records.length, 2);
+					files.add(await readFile(join(t.dirs.log, FILE), "utf8"));
+				},
+				{ options: { ipCountryDb } },
+			);
+		}
+		assert.equal(files.size, 1);
 	});
 });

@@ -111,7 +111,10 @@ export const en: Messages = {
 	"access_log.reason_unknown": "The address is nobody's.",
 	// In the place of an address, when none was typed.
 	"access_log.no_address": "No address",
-	// Below the records.
+	// Below the records, when one of them has the country of its IP address. The name of who
+	// made the data comes right after it, as a link: the licence of the data asks for both.
+	"access_log.ip_credit": "IP address data is powered by",
+	// Below that.
 	"access_log.older": "Older",
 	"access_log.loading": "Loading…",
 	"access_log.empty": "There is nothing to show.",

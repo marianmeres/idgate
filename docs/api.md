@@ -78,7 +78,7 @@ It returns an `Idgate`:
 | `options`         | The options with their defaults, as `resolveOptions` gives them                                                                                                                 |
 | `identities`      | The identity source: yours, or the one over the files                                                                                                                           |
 | `checkWritable()` | Creates `logDir` when it is missing, and rejects with a `ConfigError` when nothing can be written there. Call it before you serve: without a log that works, nobody can sign in |
-| `close()`         | Stops the timer that removes old files of the log. Nothing else is left running                                                                                                 |
+| `close()`         | Stops the timer that removes old files of the log, and the watching of the file of `ipCountryDb`. Nothing else is left running                                                  |
 
 It does not check that `configDir` exists. `startServer` does.
 
@@ -501,8 +501,13 @@ in and is in one of them. It looks at the cookie only, so an access token opens 
 }
 ```
 
-A record is as it was written, but for `name`. That is what the person is called today, and it is there
-when the `id` of the record is still a person's, or its address when the record has no `id`.
+A record is as it was written, but for `name` and `country`:
+
+- `name` is what the person is called today. It is there when the `id` of the record is still a person's, or
+  its address when the record has no `id`.
+- `country` is the country of the `ip`, as two capital letters: `"country": "SK"`. It is there only in an
+  instance that has [`ipCountryDb`](./configuration.md#the-country-of-an-ip-address), and only when the
+  database knows it.
 
 | Parameter | What it is                                                                                                                     |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------ |

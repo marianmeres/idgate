@@ -168,6 +168,7 @@ describe("defaults", () => {
 		assert.equal(o.identities, null);
 		assert.equal(o.logDir, null);
 		assert.deepEqual(o.logGroups, []);
+		assert.equal(o.ipCountryDb, null);
 		assert.equal(o.onAccess, null);
 		assert.deepEqual(o.languages, ["en", "sk"]);
 		assert.equal(o.defaultLanguage, "en");
@@ -211,6 +212,7 @@ describe("defaults", () => {
 			identities,
 			logDir: "/nonexistent/idgate/log",
 			logGroups: ["Board", " it-ops ", "board"],
+			ipCountryDb: "/nonexistent/ipinfo_lite.mmdb",
 			onAccess,
 			languages: ["sk", "en"],
 			defaultLanguage: "en",
@@ -234,6 +236,7 @@ describe("defaults", () => {
 		assert.equal(o.identities, identities);
 		assert.equal(o.logDir, "/nonexistent/idgate/log");
 		assert.deepEqual(o.logGroups, ["board", "it-ops"]);
+		assert.equal(o.ipCountryDb, "/nonexistent/ipinfo_lite.mmdb");
 		assert.equal(o.onAccess, onAccess);
 		assert.deepEqual(o.languages, ["sk", "en"]);
 		assert.equal(o.defaultLanguage, "en");
@@ -283,6 +286,7 @@ describe("defaults", () => {
 		assert.equal(resolved({ logDir: null }).logDir, null);
 		assert.deepEqual(resolved({ logGroups: null as never }).logGroups, []);
 		assert.deepEqual(resolved({ logGroups: [], logDir: null }).logGroups, []);
+		assert.equal(resolved({ ipCountryDb: null }).ipCountryDb, null);
 		assert.equal(resolved({ cookieDomain: null }).cookieDomain, null);
 		assert.equal(resolved({ clientIpHeader: null }).clientIpHeader, null);
 		assert.equal(resolved({ onAccess: null as never }).onAccess, null);
@@ -525,6 +529,15 @@ describe("refused settings", () => {
 			refuses({ logDir, logGroups: ["board", group as string] }, "logGroups");
 		}
 		refuses({ logDir, logGroups: "board" as never }, "logGroups");
+	});
+
+	test("a database of the countries that is no path, but not one without a log", () => {
+		for (const bad of ["", "  ", 7, true]) {
+			refuses({ ipCountryDb: bad as string }, "ipCountryDb");
+		}
+		const ipCountryDb = "/srv/ipinfo/ipinfo_lite.mmdb";
+		const o = resolved({ ipCountryDb });
+		assert.deepEqual([o.ipCountryDb, o.logDir], [ipCountryDb, null]);
 	});
 
 	test("a theme's name that is a path, or not a name", () => {

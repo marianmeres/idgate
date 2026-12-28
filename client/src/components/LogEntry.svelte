@@ -7,7 +7,13 @@
 -->
 <script lang="ts">
 	import type { LogRecord } from "../lib/access-log.ts";
-	import { detailKey, eventKey, formatTime, needsLook } from "../lib/access-log.ts";
+	import {
+		countryName,
+		detailKey,
+		eventKey,
+		formatTime,
+		needsLook,
+	} from "../lib/access-log.ts";
 	import { i18n, t } from "../lib/i18n.svelte.ts";
 
 	interface Props {
@@ -53,5 +59,8 @@
 	<p class="text-muted-foreground text-sm wrap-anywhere">
 		<time datetime={record.time}>{formatTime(record.time, i18n.lang)}</time>
 		· <bdi>{record.ip}</bdi>
+		{#if record.country}
+			· {countryName(record.country, i18n.lang)}
+		{/if}
 	</p>
 </li>

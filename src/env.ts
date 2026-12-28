@@ -39,6 +39,7 @@ export const ENV_VARIABLES = [
 	"PASSWORDS",
 	"LOG_DIR",
 	"LOG_GROUPS",
+	"IP_COUNTRY_DB",
 	"LANGUAGES",
 	"DEFAULT_LANGUAGE",
 	"THEME",
@@ -89,6 +90,7 @@ const HOUR = 3600;
  * | `PASSWORDS` | `passwords`: `true` or `false` | `false` |
  * | `LOG_DIR` | `logDir` | no access log file |
  * | `LOG_GROUPS` | `logGroups`, between commas; it needs `LOG_DIR` | nobody reads the log on the page |
+ * | `IP_COUNTRY_DB` | `ipCountryDb` | no countries beside the IP addresses there |
  * | `LANGUAGES` | `languages`, between commas | `en,sk` |
  * | `DEFAULT_LANGUAGE` | `defaultLanguage` | the first language |
  * | `THEME` | `theme` | `zinc` |
@@ -185,6 +187,7 @@ export function resolveEnvOptions(env: EnvGetter): EnvOptions {
 			passwords: yesOrNo("PASSWORDS"),
 			logDir: get("LOG_DIR"),
 			logGroups: list("LOG_GROUPS"),
+			ipCountryDb: get("IP_COUNTRY_DB"),
 			languages: list("LANGUAGES"),
 			defaultLanguage: get("DEFAULT_LANGUAGE"),
 			theme: get("THEME"),

@@ -278,6 +278,7 @@ describe(".env.example", () => {
 			"COOKIE_DOMAIN",
 			"ALLOWED_ORIGINS",
 			"LOG_GROUPS",
+			"IP_COUNTRY_DB",
 			// The transport has defaults of its own for these, which do not show here.
 			"SMTP_SECURE",
 			"SMTP_USER",

@@ -24,6 +24,7 @@ const PUBLIC = new Set([
 	"demino",
 	"design-tokens",
 	"http-utils",
+	"ip-country",
 	"parse-csv",
 	"safe-html",
 	"send-email",

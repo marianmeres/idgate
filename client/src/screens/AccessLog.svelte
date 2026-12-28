@@ -27,6 +27,8 @@
 	const TYPING_MS = 300;
 	/** The server takes no longer text. */
 	const MAX_TEXT = 254;
+	/** Who made the data that the countries come from. A name, so it is no text of a catalog. */
+	const IP_DATA = { name: "IPinfo", url: "https://ipinfo.io" };
 
 	let show = $state("everything");
 	let text = $state("");
@@ -47,6 +49,7 @@
 	/** What went wrong last. A function, so that its text follows the language. */
 	let error: (() => string) | null = $state.raw(null);
 
+	const hasCountry = $derived(records.some(({ country }) => country));
 	const progress = $derived.by(() => {
 		if (busy) return t("access_log.loading");
 		if (error) return "";
@@ -161,6 +164,15 @@
 				<LogEntry {record} />
 			{/each}
 		</ul>
+	{/if}
+	{#if hasCountry}
+		<!-- Not for decoration: the licence of the data asks for it. -->
+		<p class="text-muted-foreground text-center text-sm">
+			{t("access_log.ip_credit")}
+			<a class="text-foreground underline underline-offset-2" href={IP_DATA.url}>
+				{IP_DATA.name}
+			</a>
+		</p>
 	{/if}
 
 	<p class="text-muted-foreground min-h-6 text-center" role="status">{progress}</p>

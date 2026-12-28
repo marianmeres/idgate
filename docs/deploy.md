@@ -12,6 +12,7 @@ it runs [idgate inside itself](./embedding.md). What a setting means is in
 - [The identity URL of an app](#the-identity-url-of-an-app)
 - [Apps in containers](#apps-in-containers)
 - [Apps on other hosts of the site](#apps-on-other-hosts-of-the-site)
+- [The countries in the access log](#the-countries-in-the-access-log)
 - [One container, and what a restart costs](#one-container-and-what-a-restart-costs)
 - [What to back up](#what-to-back-up)
 - [Upgrade](#upgrade)
@@ -212,6 +213,39 @@ When this idgate is in use already, [give the cookie a new name as well](./confi
 
 The hosts have to be under one domain. idgate does not sign people in across unrelated ones. Agents need
 neither setting.
+
+## The countries in the access log
+
+Those who read the log on the page can see
+[the country of each IP address](./configuration.md#the-country-of-an-ip-address). The database for that is
+not in the image: the host downloads it, and one copy is enough for all apps of the host.
+[A script and a timer for it](https://github.com/marianmeres/ip-country#deployment) are in the repository of
+the package that idgate reads it with. They need a free account at IPinfo.
+
+With the file in `/srv/ipinfo` on the host, write a `docker-compose.override.yaml` next to
+`docker-compose.yaml`:
+
+```yaml
+services:
+  app:
+    volumes:
+      - "/srv/ipinfo:/data/ipinfo:ro"
+```
+
+and into `.env`, next to `LOG_GROUPS`:
+
+```sh
+IP_COUNTRY_DB=/data/ipinfo/ipinfo_lite.mmdb
+```
+
+Then run `sh scripts/deploy.sh`. Compose adds the override by itself, and it stays yours when an upgrade
+brings a new `docker-compose.yaml`.
+
+**Mount the directory, never the file itself.** A file that is mounted alone stays the old one when the host
+puts a new one in its place. The user of the container has to be able to read the file.
+
+When nothing else on the host needs the database, it can be in `config/` instead, which the container has
+already. Then there is no override, and the setting is `IP_COUNTRY_DB=/config/ipinfo_lite.mmdb`.
 
 ## One container, and what a restart costs
 

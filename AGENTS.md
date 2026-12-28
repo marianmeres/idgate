@@ -67,6 +67,9 @@ src/cli/         commands a person runs. `idgate.ts` is the package's `bin`, and
 src/access-log.ts, src/access-log-reader.ts
                  the access log: its files, written a line at a time; and read back a page at a
                  time, for the people of `logGroups`
+src/ip-countries.ts
+                 the countries beside the IP addresses there, out of the database file of
+                 `ipCountryDb`: loaded when the log is first read, and never needed
 src/passwords-edit.ts
                  writes `passwords.csv`, for `set-password`. No module of the server imports it
 src/i18n/        the texts of the page and of the mail, in two catalogs with the same keys
@@ -75,7 +78,8 @@ client/          the page, a workspace package of its own that is not published 
                  is built with the texts of `src/i18n/`, and `client/src/lib/types.ts` takes
                  the server's types; nothing else of the server gets into it
 client/e2e/      Playwright specs (`*.spec.ts`) of the built page, over the example site
-tests/           `node:test` suites (`*.test.ts`), import from `../src/*.ts`, never from dist
+tests/           `node:test` suites (`*.test.ts`), import from `../src/*.ts`, never from dist.
+                 `fixtures/ip-country/` has a small IP database of IPinfo's, with its licence
 example/         a deployment to try things on: `pnpm run dev`. Its people are made up, and its
                  secret and its one access token are public
 example/app.ts   the reference for an app that uses idgate. `site.ts` serves it twice beside
@@ -179,6 +183,10 @@ tmp/             scratch, gitignored
     apps get a link (`logUrl`), and never the records. `logUrl` is in an answer only when the
     person in it may read the log. The address of a failed sign-in is what a stranger typed. The
     files may be long, and a line may be anything, so the reader has a limit for both.
+    A name and a country are looked up when the log is read, and are never written. The country
+    comes from a file on the host: no address of a person is sent anywhere. Without a database
+    that can be used, both the log and signing in work as they do without the setting. The credit
+    to IPinfo below the records is a condition of the licence of the data.
 
 ## Before Making Changes
 

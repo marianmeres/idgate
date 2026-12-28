@@ -25,6 +25,12 @@ import { hashToken } from "../src/tokens.ts";
 /** Stands in for the built page: `index.html`, `favicon.svg` and one file of `assets/`. */
 export const CLIENT_DIR = join(import.meta.dirname, "fixtures/client");
 
+/** A small IP database: `1.0.0.1` is in Australia, and `1.0.16.1` in Japan. */
+export const IP_COUNTRY_DB = join(
+	import.meta.dirname,
+	"fixtures/ip-country/ipinfo_lite_sample.mmdb",
+);
+
 /** Where the clock of every test instance starts: 2026-12-18 12:00 UTC. */
 export const START_MS = Date.UTC(2026, 11, 18, 12, 0, 0);
 
