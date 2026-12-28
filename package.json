@@ -1,6 +1,6 @@
 {
   "name": "@marianmeres/idgate",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Sign-in for a closed group of people and agents, shared by every app of one site",
   "license": "MIT",
   "author": "Marian Meres",
