@@ -161,8 +161,9 @@ The first row names the columns, in any order:
 | `groups` | `skupiny`        | no     | Names between spaces, commas or semicolons. A name is up to 64 characters of `a-z 0-9 _ -`, and what a group may do is decided by each app |
 
 **The id is what the apps store** beside what a person owns or did, so take one that has no reason
-to change. A random one is better than a name or an address. idgate never makes one up. When
-somebody has a new address, change the address and keep the id.
+to change. A random one is better than a name or an address. Start it with a letter and a dash, such
+as `m-` for a member, so that a spreadsheet does not take it for a number. idgate never makes one
+up. When somebody has a new address, change the address and keep the id.
 
 - The values are separated by a comma, a semicolon or a tab. The file is UTF-8, or UTF-16 with a
   byte-order mark. In a spreadsheet choose "CSV UTF-8", or letters such as `č` may be lost.
