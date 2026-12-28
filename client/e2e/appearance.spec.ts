@@ -38,11 +38,10 @@ async function expectScheme(page: Page, scheme: Scheme): Promise<void> {
 	);
 }
 
-/** The choices of the switch in the footer. */
-function choice(page: Page, name: "system" | Scheme) {
-	return page
-		.getByRole("radiogroup", { name: en("common.appearance") })
-		.getByRole("radio", { name: en(`common.appearance_${name}`), exact: true });
+/** The switch in the footer while `name` is on. It is one button, and says so in its name. */
+function appearance(page: Page, name: "system" | Scheme) {
+	const label = `${en("common.appearance")}: ${en(`common.appearance_${name}`)}`;
+	return page.getByRole("button", { name: label, exact: true });
 }
 
 const stored = (page: Page): Promise<string | null> =>
@@ -93,30 +92,34 @@ test("the scheme is set without the app, by the script in the head", async ({ pa
 	await expect(page.locator("#app")).toBeEmpty();
 });
 
-test("the switch changes the scheme, and the choice is kept", async ({ page }) => {
+test("the switch goes from one scheme to the next, and the choice is kept", async ({
+	page,
+}) => {
 	await page.goto("./");
 	await expectScheme(page, "light");
-	await expect(choice(page, "system")).toBeChecked();
 	expect(await stored(page)).toBeNull();
 
-	await choice(page, "dark").click();
+	await appearance(page, "system").click();
+	await expect(appearance(page, "light")).toBeVisible();
+	await expectScheme(page, "light");
+	expect(await stored(page)).toBe("light");
+	await page.emulateMedia({ colorScheme: "dark" });
+	await expectScheme(page, "light");
+	await page.emulateMedia({ colorScheme: "light" });
+
+	await appearance(page, "light").click();
 	await expectScheme(page, "dark");
 	expect(await stored(page)).toBe("dark");
 	await page.reload();
 	await expectScheme(page, "dark");
-	await expect(choice(page, "dark")).toBeChecked();
-
-	await choice(page, "light").click();
-	await expectScheme(page, "light");
-	await page.emulateMedia({ colorScheme: "dark" });
-	await expectScheme(page, "light");
 
 	// The system's again, now and when it changes.
-	await choice(page, "system").click();
-	await expectScheme(page, "dark");
-	expect(await stored(page)).toBeNull();
-	await page.emulateMedia({ colorScheme: "light" });
+	await appearance(page, "dark").click();
+	await expect(appearance(page, "system")).toBeVisible();
 	await expectScheme(page, "light");
+	expect(await stored(page)).toBeNull();
+	await page.emulateMedia({ colorScheme: "dark" });
+	await expectScheme(page, "dark");
 });
 
 test("every text can be read in both schemes", async ({ page }) => {

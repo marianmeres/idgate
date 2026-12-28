@@ -51,7 +51,7 @@ test("the language switch changes the texts, and the choice is kept", async ({
 	const html = page.locator("html");
 	await expect(html).toHaveAttribute("lang", "en");
 	await expect(language(page, "English")).toBeChecked();
-	const appearance = (name: string) => page.getByRole("radiogroup", { name });
+	const appearance = (name: string) => page.getByRole("button", { name: `${name}: ` });
 	await expect(appearance(en("common.appearance"))).toBeVisible();
 
 	await language(page, "slovenčina").click();
@@ -69,6 +69,26 @@ test("the language switch changes the texts, and the choice is kept", async ({
 
 	await page.reload();
 	await expectSlovak();
+});
+
+test("a language of two letters is in a circle, in the middle of the group's end", async ({
+	page,
+}) => {
+	await page.goto("./");
+	const group = page.getByRole("radiogroup", { name: en("login.language") });
+	const boxOf = async (locator: Locator) => {
+		const box = await locator.boundingBox();
+		if (!box) throw new Error("It is not on the page");
+		return box;
+	};
+	const outer = await boxOf(group);
+	const first = await boxOf(language(page, "English"));
+	const last = await boxOf(language(page, "slovenčina"));
+	for (const { width, height } of [first, last]) expect(width).toBeCloseTo(height, 1);
+
+	const above = first.y - outer.y;
+	expect(first.x - outer.x).toBeCloseTo(above, 1);
+	expect(outer.x + outer.width - (last.x + last.width)).toBeCloseTo(above, 1);
 });
 
 test("the deployment's own title wins, and without one it is the built-in one", async ({

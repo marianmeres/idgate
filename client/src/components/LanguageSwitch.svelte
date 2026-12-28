@@ -3,6 +3,10 @@
 
 	A screen reader is told the name of each, and in that language: the person who looks for it
 	may not read the one that is on.
+
+	A code of two letters is in a circle, as far from the group's edge at the side as above and
+	below. The library's own measures are for words, and make it an oval. A longer code still
+	gets the width that it needs.
 -->
 <script lang="ts">
 	import { ButtonGroupRadio } from "@marianmeres/stuic";
@@ -31,6 +35,7 @@
 			return { "aria-label": name, title: name, lang };
 		}}
 		size="sm"
-		class="w-auto"
+		class="w-auto [--stuic-button-group-padding-x:var(--stuic-button-group-padding-y)]"
+		classButton="min-w-(--stuic-button-group-button-min-height) px-1.5"
 	/>
 {/if}

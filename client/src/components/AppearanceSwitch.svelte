@@ -1,6 +1,6 @@
 <!--
-	Light, dark, or as the system has it. The UI library keeps the choice in the browser, under
-	the key that `main.ts` gives it.
+	Light, dark, or as the system has it: one button that shows which is on, and goes to the next.
+	The UI library keeps the choice in the browser, under the key that `main.ts` gives it.
 -->
 <script lang="ts">
 	import { ColorSchemeSwitcher } from "@marianmeres/stuic";
@@ -8,7 +8,7 @@
 </script>
 
 <ColorSchemeSwitcher
-	size="sm"
+	variant="cycle"
 	labels={{
 		group: t("common.appearance"),
 		system: t("common.appearance_system"),
