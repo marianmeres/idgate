@@ -413,17 +413,22 @@ sets wins. Set the theme's variables, once for light and once for dark:
 The names of the variables are in the stylesheet that an instance serves, at `theme.css` under its
 address.
 
-**A font** is a file in `public/` and a rule in `theme.css`. An address there starts from the page:
+**A font** is a file in `public/` and the variable `--font-sans` in `theme.css`. An address there starts
+from the page:
 
 ```css
 @font-face {
 	font-family: "Club Sans";
 	src: url("./public/club-sans.woff2") format("woff2");
 }
-body {
-	font-family: "Club Sans", sans-serif;
+:root {
+	--font-sans: "Club Sans", system-ui, sans-serif;
 }
 ```
+
+Set the variable, and not the `font-family` of `body`: the buttons and the fields read the variable, and
+would keep the font of the system. The headings have the same font. For another one, add a rule for
+`h1, h2`.
 
 The page loads nothing from another host, fonts included.
 

@@ -1,6 +1,19 @@
-// Light and dark, and the deployment's colours in both.
+// Light and dark, the deployment's colours in both, and its font.
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { expect, expectNoSideScroll, expectReadable, test, textsOf } from "./helpers.ts";
+import {
+	askForCode,
+	codeOf,
+	editConfig,
+	expect,
+	expectNoSideScroll,
+	expectReadable,
+	expectSignedIn,
+	mailAfter,
+	test,
+	textsOf,
+	typeCode,
+} from "./helpers.ts";
 
 /** Where the browser keeps the choice. */
 const KEY = "idgate:color-scheme";
@@ -114,4 +127,53 @@ test("every text can be read in both schemes", async ({ page }) => {
 		await expectReadable(page);
 		await expectNoSideScroll(page);
 	}
+});
+
+/** The CSS that the documents show for a font, as somebody would copy it. */
+function fontExample(): string {
+	const file = new URL("../../docs/configuration.md", import.meta.url);
+	const blocks = readFileSync(file, "utf8").matchAll(/^```css\n(.*?)\n```$/gms);
+	const [css, ...more] = [...blocks]
+		.map(([, block = ""]) => block)
+		.filter((block) => block.includes("@font-face"));
+	if (css === undefined || more.length > 0) throw new Error("There is one example");
+	return css;
+}
+
+/** Expects every element that can be seen, a button and a field too, to have this font. */
+async function expectFont(page: Page, font: string): Promise<void> {
+	const fonts = await page.evaluate(() =>
+		[...document.body.querySelectorAll("*")]
+			.filter((element) => element.checkVisibility({ visibilityProperty: true }))
+			.map((element) => ({
+				element: `${element.tagName} ${element.textContent?.trim().slice(0, 30)}`,
+				font: getComputedStyle(element).fontFamily,
+			})),
+	);
+	expect(fonts.filter(({ element }) => /^(BUTTON|INPUT)/.test(element))).not.toEqual(
+		[],
+	);
+	expect(fonts.filter((found) => !found.font.startsWith(`"${font}"`))).toEqual([]);
+}
+
+test("the font of the documents' example is the font of the whole page", async ({
+	page,
+}) => {
+	const jana = { email: "jana@example.com", name: "Jana Nová" };
+	editConfig("theme.css", (css) => `${css}\n${fontExample()}\n`);
+	// The example names a file that is not there. What the page asks for is all that matters.
+	await page.route("**/public/club-sans.woff2", (route) =>
+		route.fulfill({ contentType: "font/woff2", body: "" }),
+	);
+
+	await page.goto("./");
+	await page.getByRole("button", { name: en("password.use") }).click();
+	await expect(page.getByLabel(en("password.label"))).toBeVisible();
+	await expectFont(page, "Club Sans");
+	await page.getByRole("button", { name: en("password.use_code") }).click();
+	const mail = await mailAfter(jana.email, () => askForCode(page, jana.email));
+	await expectFont(page, "Club Sans");
+	await typeCode(page, codeOf(mail));
+	await expectSignedIn(page, jana);
+	await expectFont(page, "Club Sans");
 });
