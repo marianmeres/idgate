@@ -98,6 +98,11 @@ process.once("SIGTERM", async () => {
 rest of `/docs/…` to the app. The order in the list does not matter. The middleware of the app does not
 run for idgate's routes.
 
+With an idgate inside it, run the app as one process, and not as several behind a load balancer: the
+codes that wait to be typed in, and the counts of the limits, are
+[in the memory of that process](./deploy.md#one-container-and-what-a-restart-costs). An app that asks
+an idgate elsewhere, with `IDENTITY_URL`, has no such limit.
+
 A server that is not demino can serve idgate too. `idgate.app` is a function that takes a `Request` and
 gives a `Response`. Send it everything under its path, and give it the address of the connection as the
 second argument, or set `clientIpHeader`. Without either, all visitors share

@@ -266,6 +266,28 @@ While idgate is away, every app that asks it answers `503`: see
 [what that means](./security.md#while-idgate-is-down). Let a monitor on another host ask for
 `https://example.com/id/health`.
 
+### If one is ever not enough
+
+This is about idgate only: an app that asks it over HTTP can run in as many copies as it needs. Several
+copies of one idgate behind a load balancer are not supported. If you ever need them, this is what it
+will require to implement:
+
+- **A shared store for the codes**, such as Redis or Postgres. To count a guess and to use up a code each
+  have to be one atomic step there, or two guesses at the same time get past the count. A signed cookie
+  cannot take the place of the store, because a browser can send an old one again.
+- **A shared store for the counts of the limits.** Until then each idgate counts for itself, and two of
+  them allow twice as many tries.
+- **One access log.** Each idgate writes files of its own, and
+  [the screen](./configuration.md#reading-it-on-the-page) shows only those. `onAccess` can already write
+  the records to one place, but the screen would have to read them from there.
+- **One configuration.** [An identity source](./configuration.md#an-identity-source-of-your-own) can
+  already take the people, the agents and the passwords from a database. With files, every copy has to
+  change at once, or somebody who was removed still gets in at one of them. The look and the texts are
+  files in any case.
+
+The sessions need nothing new: idgates with the same `SESSION_SECRET` and the same `PUBLIC_URL` take each
+other's. The stores should be optional, so that a single idgate still needs no database.
+
 ## What to back up
 
 `config/` and `.env`. The one thing in them that cannot be made again are the ids of the people: the apps
