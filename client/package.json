@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@marianmeres/http-utils": "^3.0.0",
-    "@marianmeres/stuic": "^3.226.0",
+    "@marianmeres/stuic": "^3.228.0",
     "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.3.5",

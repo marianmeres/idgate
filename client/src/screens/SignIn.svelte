@@ -227,61 +227,64 @@
 				{description}
 			</p>
 		{/if}
-		<DismissibleMessage
-			message={error?.()}
-			intent="destructive"
-			onDismiss={false}
-			forceAsHtml={false}
-			class="mb-0 text-center"
-		/>
-		<!-- Checked in `submitAddress`: the field's own message is not an alert, and stays in
-		     the language it was written in. -->
-		<FieldInput
-			bind:input={emailInput}
-			bind:value={email}
-			type="email"
-			name="email"
-			autocomplete={method === "password" ? "username" : "email"}
-			required
-			validate={false}
-			class="mb-0"
-		>
-			<!-- Not as a string, which the library would write as HTML. -->
-			{#snippet label()}{t("login.email_label")}{/snippet}
-		</FieldInput>
-		{#if method === "password"}
-			<!-- As it is typed: a space at either end is a part of a password. -->
+
+		<div class="bg-muted p-6 my-4 rounded-lg">
+			<DismissibleMessage
+				message={error?.()}
+				intent="destructive"
+				onDismiss={false}
+				forceAsHtml={false}
+				class="mb-4 text-center"
+			/>
+			<!-- Checked in `submitAddress`: the field's own message is not an alert, and stays in
+				 the language it was written in. -->
 			<FieldInput
-				bind:input={passwordInput}
-				bind:value={password}
-				type="password"
-				name="password"
-				autocomplete="current-password"
+				bind:input={emailInput}
+				bind:value={email}
+				type="email"
+				name="email"
+				autocomplete={method === "password" ? "username" : "email"}
 				required
 				validate={false}
-				useTrim={false}
-				class="mb-0"
+				class="mb-6"
 			>
-				{#snippet label()}{t("password.label")}{/snippet}
+				<!-- Not as a string, which the library would write as HTML. -->
+				{#snippet label()}{t("login.email_label")}{/snippet}
 			</FieldInput>
-			<Button
-				intent="primary"
-				type="submit"
-				disabled={busy !== null}
-				class="w-full"
-			>
-				{busy ? t("password.submitting") : t("password.submit")}
-			</Button>
-		{:else}
-			<Button
-				intent="primary"
-				type="submit"
-				disabled={busy !== null}
-				class="w-full"
-			>
-				{busy ? t("login.submitting") : t("login.submit")}
-			</Button>
-		{/if}
+			{#if method === "password"}
+				<!-- As it is typed: a space at either end is a part of a password. -->
+				<FieldInput
+					bind:input={passwordInput}
+					bind:value={password}
+					type="password"
+					name="password"
+					autocomplete="current-password"
+					required
+					validate={false}
+					useTrim={false}
+					class="mb-8"
+				>
+					{#snippet label()}{t("password.label")}{/snippet}
+				</FieldInput>
+				<Button
+					intent="primary"
+					type="submit"
+					disabled={busy !== null}
+					class="w-full"
+				>
+					{busy ? t("password.submitting") : t("password.submit")}
+				</Button>
+			{:else}
+				<Button
+					intent="primary"
+					type="submit"
+					disabled={busy !== null}
+					class="w-full"
+				>
+					{busy ? t("login.submitting") : t("login.submit")}
+				</Button>
+			{/if}
+		</div>
 		{#if signInWith.length > 1}
 			<div class="flex justify-center text-sm">
 				<Button
@@ -308,6 +311,7 @@
 				{attemptsRemaining}
 				t={formT}
 				class="text-center wrap-anywhere [&>h2]:m-0"
+				classInputBox="rounded-lg bg-muted p-6"
 				otpInputProps={{ class: "min-w-0 [&>input]:min-w-0" }}
 				{@attach nameBoxes}
 			/>
